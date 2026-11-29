@@ -88,10 +88,9 @@ async function buildFlights(aircraft, airport, settings) {
     if (!route && isPrivateType(p.typeCode)) return;
 
     const { category, guessed, leg } = categorize(p, airport, route ? route.legs : []);
-    const number = p.callsign.slice(3);
-    const flightNumber = route?.flightIata
-      ? route.flightIata.replace(/^([A-Z0-9]{2})(\d)/, '$1 $2')
-      : airline?.iata ? `${airline.iata} ${number}` : p.callsign;
+    // Show the callsign the plane actually broadcasts, with the 3-letter ICAO
+    // airline code (e.g. "SKW 5332"), matching what flight tracking sites show.
+    const flightNumber = `${code} ${p.callsign.slice(3)}`;
 
     flights.push({
       id: p.hex,

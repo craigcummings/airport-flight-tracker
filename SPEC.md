@@ -59,7 +59,8 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 
 ### Card contents
 - Airline name
-- Flight number (IATA style when known, e.g. `UA 1234`, otherwise the callsign)
+- Flight number using the 3-letter ICAO airline code, as broadcast by the
+  plane, e.g. `SKW 5332` or `UAL 1234`
 - Route with city and code, e.g. `Chicago ORD → Denver DEN`
 - Aircraft type, e.g. `Boeing 737-800`
 - Altitude (feet), with a climbing or descending indicator
