@@ -1,0 +1,74 @@
+'use strict';
+
+const { bearingDeg, angleDiff } = require('./geo');
+
+// Airline-style callsign: 3-letter ICAO airline code + flight number,
+// optionally ending in letters (e.g. "DAL456", "UAE3U", "SKW713X").
+const AIRLINE_CALLSIGN = /^[A-Z]{3}\d{1,4}[A-Z]{0,2}$/;
+
+// Operators that use airline-style callsigns but aren't commercial airlines:
+// military transport and fractional/private jet companies.
+const NOT_AIRLINES = new Set([
+  'RCH', 'CNV', 'PAT', 'SAM', 'RRR', 'CFC', 'GAF', 'IAM', 'NAF', 'BAF', 'ASY', 'HKY',
+  'EJA', 'LXJ', 'EJM', 'XOJ', 'VJT', 'JTL', 'TWY', 'GPD', 'JRE',
+]);
+
+function airlineCode(callsign) {
+  return AIRLINE_CALLSIGN.test(callsign) ? callsign.slice(0, 3) : null;
+}
+
+function isNonAirlineOperator(code) {
+  return NOT_AIRLINES.has(code);
+}
+
+/** "climbing" / "descending" / "level", from vertical rate in feet per minute. */
+function verticalTrend(rateFpm) {
+  if (rateFpm == null) return 'level';
+  if (rateFpm >= 300) return 'climbing';
+  if (rateFpm <= -300) return 'descending';
+  return 'level';
+}
+
+/** Is the plane flying away from the airport (vs. toward it)? */
+function headingAway(plane, airport) {
+  if (plane.track == null) return null;
+  const outbound = bearingDeg(airport.lat, airport.lon, plane.lat, plane.lon);
+  return angleDiff(plane.track, outbound) < 90;
+}
+
+/**
+ * Decides departing / arriving / other for a plane near `airport`.
+ * `legs` are the plausible route legs from the route lookup (may be empty).
+ * Returns { category, guessed, leg }.
+ */
+function categorize(plane, airport, legs) {
+  const trend = verticalTrend(plane.rate);
+  const away = headingAway(plane, airport);
+
+  if (legs.length) {
+    const departing = legs.find((l) => l.from.icao === airport.icao);
+    const arriving = legs.find((l) => l.to.icao === airport.icao);
+    if (departing && arriving) {
+      // The airport is a stop in the middle of the route: use the plane's motion.
+      const leaving = trend === 'climbing' || (trend === 'level' && away === true);
+      return leaving
+        ? { category: 'departing', guessed: false, leg: departing }
+        : { category: 'arriving', guessed: false, leg: arriving };
+    }
+    if (departing) return { category: 'departing', guessed: false, leg: departing };
+    if (arriving) return { category: 'arriving', guessed: false, leg: arriving };
+    return { category: 'other', guessed: false, leg: legs[0] };
+  }
+
+  // No believable route: guess from motion close to the airport.
+  const lowAndClose = plane.distanceMi <= 30 && plane.altitudeFt <= 15000;
+  if (lowAndClose && trend === 'climbing' && away === true) {
+    return { category: 'departing', guessed: true, leg: null };
+  }
+  if (lowAndClose && trend === 'descending' && away === false) {
+    return { category: 'arriving', guessed: true, leg: null };
+  }
+  return { category: 'other', guessed: true, leg: null };
+}
+
+module.exports = { airlineCode, isNonAirlineOperator, verticalTrend, categorize };

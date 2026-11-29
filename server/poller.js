@@ -1,0 +1,183 @@
+'use strict';
+
+// Every 30 seconds: fetch aircraft near the airport from adsb.fi, look up
+// routes and airlines, keep commercial flights, categorize them, and keep the
+// closest ones ready for the display.
+
+const { getJson, runLimited } = require('./http');
+const { distanceMi, bearingDeg, compass } = require('./geo');
+const { findAirport } = require('./airports');
+const { lookupRoute, pruneCache } = require('./routes');
+const { lookupAirline, rememberAirline } = require('./airlines');
+const { airlineCode, isNonAirlineOperator, verticalTrend, categorize } = require('./classify');
+const { aircraftName } = require('./aircraft-types');
+
+const POLL_MS = 30 * 1000;
+const MAX_BACKOFF_MS = 5 * 60 * 1000;
+const MI_PER_NM = 1.15078;
+const MPH_PER_KNOT = 1.15078;
+const MAX_POSITION_AGE_SEC = 60;
+const MIN_AIRBORNE_KNOTS = 50;
+
+const state = {
+  settings: null,
+  airport: null,
+  flights: [],
+  counts: { departing: 0, arriving: 0, other: 0 },
+  updatedAt: null,     // when data was last fetched successfully
+  error: null,         // message for the display when the latest fetch failed
+  version: 0,          // bumps whenever anything above changes
+};
+
+let timer = null;
+let failures = 0;
+let running = false;
+
+/** Turns one adsb.fi aircraft record into a plane near the airport, or null. */
+function parsePlane(ac, airport) {
+  const callsign = (ac.flight || '').trim().toUpperCase();
+  if (!callsign || ac.lat == null || ac.lon == null) return null;
+  if (ac.alt_baro === 'ground' || typeof ac.alt_baro !== 'number') return null;
+  if ((ac.seen_pos ?? 0) > MAX_POSITION_AGE_SEC) return null;
+  // Airliners can't fly this slowly; it's on the ground with a bad altitude report.
+  if (ac.gs != null && ac.gs < MIN_AIRBORNE_KNOTS) return null;
+  const dist = distanceMi(airport.lat, airport.lon, ac.lat, ac.lon);
+  return {
+    hex: ac.hex,
+    callsign,
+    lat: ac.lat,
+    lon: ac.lon,
+    altitudeFt: ac.alt_baro,
+    rate: ac.baro_rate ?? ac.geom_rate ?? null,
+    track: ac.track ?? null,
+    speedMph: ac.gs != null ? Math.round(ac.gs * MPH_PER_KNOT) : null,
+    typeCode: ac.t || null,
+    typeDesc: ac.desc || null,
+    distanceMi: dist,
+    direction: compass(bearingDeg(airport.lat, airport.lon, ac.lat, ac.lon)),
+  };
+}
+
+function stop(a) {
+  return a ? { code: a.iata || a.icao, city: a.city || '' } : null;
+}
+
+async function buildFlights(aircraft, airport, settings) {
+  const planes = aircraft
+    .map((ac) => parsePlane(ac, airport))
+    .filter((p) => p && p.distanceMi <= settings.radiusMi)
+    .filter((p) => {
+      const code = airlineCode(p.callsign);
+      return code && !isNonAirlineOperator(code);
+    });
+
+  const routes = await runLimited(planes, 4, (p) => lookupRoute(p.callsign, p.lat, p.lon));
+  const codes = [...new Set(planes.map((p) => airlineCode(p.callsign)))];
+  routes.forEach((r) => r && rememberAirline(r.airlineIcao, r.airlineName, r.airlineIata));
+  const airlineList = await runLimited(codes, 2, (c) => lookupAirline(c));
+  const airlines = new Map(codes.map((c, i) => [c, airlineList[i]]));
+
+  const flights = [];
+  planes.forEach((p, i) => {
+    const route = routes[i] || null;
+    const code = airlineCode(p.callsign);
+    const airline = airlines.get(code);
+    // Commercial = a route database knows this flight, or the operator has an
+    // IATA airline code (flight schools and private operators don't).
+    if (!route && !airline?.iata) return;
+
+    const { category, guessed, leg } = categorize(p, airport, route ? route.legs : []);
+    const number = p.callsign.slice(3);
+    const flightNumber = route?.flightIata
+      ? route.flightIata.replace(/^([A-Z0-9]{2})(\d)/, '$1 $2')
+      : airline?.iata ? `${airline.iata} ${number}` : p.callsign;
+
+    flights.push({
+      id: p.hex,
+      callsign: p.callsign,
+      flightNumber,
+      airline: airline?.name || code,
+      origin: stop(leg?.from),
+      destination: stop(leg?.to),
+      category,
+      categoryGuessed: guessed,
+      aircraft: aircraftName(p.typeCode, p.typeDesc),
+      altitudeFt: p.altitudeFt,
+      trend: verticalTrend(p.rate),
+      speedMph: p.speedMph,
+      distanceMi: Math.round(p.distanceMi * 10) / 10,
+      direction: p.direction,
+    });
+  });
+
+  flights.sort((a, b) => a.distanceMi - b.distanceMi);
+  return flights;
+}
+
+async function poll() {
+  if (running) return;
+  running = true;
+  let delay = POLL_MS;
+  const settings = state.settings;
+  try {
+    const airport = findAirport(settings.airport);
+    const nm = Math.ceil(settings.radiusMi / MI_PER_NM);
+    const url = `https://opendata.adsb.fi/api/v3/lat/${airport.lat}/lon/${airport.lon}/dist/${nm}`;
+    const data = await getJson(url);
+    const all = await buildFlights(data?.ac || [], airport, settings);
+
+    // Settings may have changed while we were fetching; if so, this result is stale.
+    if (settings === state.settings) {
+      const counts = { departing: 0, arriving: 0, other: 0 };
+      all.forEach((f) => counts[f.category]++);
+      state.airport = airport;
+      state.counts = counts;
+      state.flights = all
+        .filter((f) => settings.categories[f.category])
+        .slice(0, settings.cardCount);
+      state.updatedAt = Date.now();
+      state.error = null;
+      state.version++;
+    }
+    failures = 0;
+  } catch (err) {
+    failures++;
+    delay = Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+    if (err.retryAfterSec) delay = Math.max(delay, err.retryAfterSec * 1000);
+    state.error = 'Flight data is delayed — retrying shortly';
+    state.version++;
+    console.error(`[${new Date().toISOString()}] Fetch failed (${err.message}); retrying in ${delay / 1000}s`);
+  } finally {
+    running = false;
+    if (settings !== state.settings) delay = 0; // settings changed mid-fetch: refetch now
+    pruneCache();
+    schedule(delay);
+  }
+}
+
+function schedule(delay) {
+  clearTimeout(timer);
+  timer = setTimeout(poll, delay);
+}
+
+/** Applies new settings and fetches fresh data right away. */
+function setSettings(settings) {
+  const airportChanged = state.settings?.airport !== settings.airport;
+  state.settings = settings;
+  state.airport = findAirport(settings.airport);
+  if (airportChanged) {
+    state.flights = [];
+    state.counts = { departing: 0, arriving: 0, other: 0 };
+    state.updatedAt = null;
+  }
+  state.version++;
+  if (running) return; // the in-flight poll will notice and reschedule
+  failures = 0;
+  schedule(0);
+}
+
+function start(settings) {
+  setSettings(settings);
+}
+
+module.exports = { start, setSettings, state, parsePlane, buildFlights };

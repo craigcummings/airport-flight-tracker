@@ -1,0 +1,129 @@
+'use strict';
+
+// Display page: asks the local server for the latest flights every few seconds
+// and redraws the cards when something changed. The server itself only
+// contacts the outside data sources every 30 seconds.
+
+const CHECK_EVERY_MS = 5000;
+const LABELS = { departing: 'Departing', arriving: 'Arriving', other: 'Other' };
+const TREND_ARROWS = { climbing: '▲', descending: '▼', level: '' };
+
+const board = document.getElementById('board');
+const template = document.getElementById('card-template');
+const statusEl = document.getElementById('status');
+
+let lastVersion = null;
+let lastData = null;
+
+const fmt = new Intl.NumberFormat('en-US');
+
+function routeText(f) {
+  if (!f.origin || !f.destination) return 'Route unknown';
+  const place = (s) => (s.city ? `${s.city} ${s.code}` : s.code);
+  return `${place(f.origin)} → ${place(f.destination)}`;
+}
+
+function buildCard(f) {
+  const card = template.content.firstElementChild.cloneNode(true);
+  card.classList.add(`cat-${f.category}`);
+  const q = (sel) => card.querySelector(sel);
+
+  const guessed = f.categoryGuessed && f.category !== 'other';
+  q('.band-label').textContent = LABELS[f.category] + (guessed ? '?' : '');
+  if (guessed) q('.band-label').title = 'Best guess: route not known';
+  q('.band-distance').textContent = `${f.distanceMi} mi ${f.direction}`;
+  q('.flight-number').textContent = f.flightNumber;
+  q('.airline').textContent = f.airline;
+  q('.route').textContent = routeText(f);
+  if (!f.origin) q('.route').classList.add('unknown');
+  q('.aircraft').textContent = f.aircraft || ' ';
+
+  const arrow = TREND_ARROWS[f.trend];
+  q('.altitude').textContent = `${fmt.format(f.altitudeFt)} ft${arrow ? ' ' + arrow : ''}`;
+  if (arrow) q('.altitude').setAttribute('aria-label', `${fmt.format(f.altitudeFt)} feet, ${f.trend}`);
+  q('.speed').textContent = f.speedMph != null ? `${f.speedMph} mph` : '—';
+  return card;
+}
+
+function emptySlot(text) {
+  const div = document.createElement('div');
+  div.className = 'card empty';
+  div.textContent = text;
+  return div;
+}
+
+function render(data) {
+  const { settings, airport, flights, counts } = data;
+  document.getElementById('airport-code').textContent = airport ? airport.code : '—';
+  document.getElementById('airport-name').textContent = airport ? airport.name : '';
+  document.title = airport ? `Flights near ${airport.code}` : 'Flight Tracker';
+
+  const countsEl = document.getElementById('counts');
+  countsEl.replaceChildren(...['departing', 'arriving', 'other']
+    .filter((c) => settings.categories[c])
+    .map((c) => {
+      const span = document.createElement('span');
+      span.className = `count cat-${c}`;
+      span.innerHTML = '<i aria-hidden="true"></i>';
+      span.append(`${counts[c]} ${LABELS[c].toLowerCase()}`);
+      return span;
+    }));
+
+  board.dataset.cards = settings.cardCount;
+  const cards = flights.map(buildCard);
+  const loading = data.updatedAt == null && !data.error;
+  for (let i = cards.length; i < settings.cardCount; i++) {
+    const text = loading ? 'Looking for flights…'
+      : i === 0 ? `No flights within ${settings.radiusMi} miles right now` : 'No more flights in range';
+    cards.push(emptySlot(i === 0 || !loading ? text : ''));
+  }
+  board.replaceChildren(...cards);
+}
+
+function updateStatus() {
+  if (!lastData) {
+    statusEl.textContent = 'Connecting…';
+    return;
+  }
+  const { updatedAt, error } = lastData;
+  const age = updatedAt ? Math.round((Date.now() - updatedAt) / 1000) : null;
+  const ageText = age == null ? '' : age < 60 ? `${age}s ago` : `${Math.round(age / 60)} min ago`;
+  statusEl.classList.toggle('warn', Boolean(error));
+  statusEl.textContent = error
+    ? `${error}${ageText ? ` · last updated ${ageText}` : ''}`
+    : ageText ? `Updated ${ageText}` : 'Loading…';
+}
+
+async function check() {
+  try {
+    const res = await fetch('/api/flights', { cache: 'no-store' });
+    const data = await res.json();
+    if (data.version !== lastVersion) {
+      lastVersion = data.version;
+      lastData = data;
+      render(data);
+    }
+  } catch {
+    lastData = lastData && { ...lastData, error: 'Lost connection to the tracker' };
+  }
+  updateStatus();
+}
+
+function tick() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  updateStatus();
+}
+
+// Hide the mouse pointer when it hasn't moved for a few seconds.
+let idleTimer;
+document.addEventListener('mousemove', () => {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), 3000);
+});
+
+check();
+tick();
+setInterval(check, CHECK_EVERY_MS);
+setInterval(tick, 1000);

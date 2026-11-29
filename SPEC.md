@@ -86,14 +86,18 @@ Miles, feet and mph throughout.
 | Purpose               | Source | Notes |
 |-----------------------|--------|-------|
 | Live aircraft positions | [adsb.fi Open Data API](https://github.com/adsbfi/opendata) — `/api/v3/lat/{lat}/lon/{lon}/dist/{nm}` | Free, no key. Limit 1 request/sec, so one request every 30 s is well within it. Personal, non-commercial use only; **must credit adsb.fi with a link**, shown on the display. Radius is in nautical miles (max 250). |
-| Flight routes (primary) | adsb.lol `POST /api/0/routeset` | Free and not metered. Looks up many callsigns in one request. |
+| Flight routes (primary) | adsb.lol VRS standing data route files: `https://vrs-standing-data.adsb.lol/routes/{first 2 letters}/{callsign}.json` | Public domain (CC0), served from a CDN, no quota. (The `POST /api/0/routeset` endpoint returned empty responses when tested, so it isn't used.) |
 | Flight routes (fallback) | adsbdb.com `GET /v0/callsign/{callsign}` | Used for callsigns adsb.lol doesn't know. Route data may not be copied or republished, so it is only cached locally. |
-| Airport locations       | [OurAirports](https://ourairports.com/data/) | Public domain. A trimmed copy (airports with an IATA code) ships with the app. |
+| Airline names           | adsbdb.com `GET /v0/airline/{icao}` | Looked up once per airline and saved locally. |
+| Airport locations       | adsb.lol VRS standing data `airports.csv` | Public domain (CC0), and uses the same airport codes as the route data. A trimmed copy (airports with an IATA code) ships with the app. |
 | Aircraft type names     | Type code from the ADS-B data, mapped to a readable name with a small bundled table | |
 
-**Commercial filter:** a flight counts as commercial if its route lookup
-returns an airline, or its callsign matches an airline pattern (3-letter ICAO
-airline code + flight number, e.g. `DAL456`).
+**Commercial filter:** the callsign must match an airline pattern (3-letter
+ICAO airline code + flight number, e.g. `DAL456`), the operator must not be on a
+short list of military and private-jet operators, and either a route is known
+or the operator has an IATA airline code. Routes are only used when the flight
+path passes within 100 miles of the plane, since route data is crowd-sourced
+and callsigns get reused.
 
 **Route caching:** routes are cached by callsign for 12 hours, so each flight
 is looked up only once while it's in view. This keeps network and CPU use low.

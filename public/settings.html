@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tracker Settings</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="settings-page">
+  <main class="settings-panel">
+    <h1>Flight tracker settings</h1>
+    <p class="lead">Changes show up on the display within a few seconds.</p>
+
+    <form id="settings-form" novalidate>
+      <div class="field">
+        <label for="airport">Airport code</label>
+        <input type="text" id="airport" name="airport" maxlength="4" autocomplete="off"
+               autocapitalize="characters" spellcheck="false" required>
+        <span class="hint">A 3-letter code like ORD, or 4-letter like KORD. Any airport worldwide.</span>
+      </div>
+
+      <div class="field">
+        <label for="radius">Radius (miles)</label>
+        <input type="number" id="radius" name="radius" min="5" max="100" step="1" inputmode="numeric" required>
+        <span class="hint" id="radius-hint">From 5 to 100 miles around the airport.</span>
+      </div>
+
+      <fieldset class="field">
+        <legend>Flights to show</legend>
+        <div class="choices">
+          <label class="choice cat-departing"><input type="checkbox" name="departing"><span class="swatch"></span>Departing from this airport</label>
+          <label class="choice cat-arriving"><input type="checkbox" name="arriving"><span class="swatch"></span>Arriving at this airport</label>
+          <label class="choice cat-other"><input type="checkbox" name="other"><span class="swatch"></span>Other airline flights nearby</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Number of cards</legend>
+        <div class="choices row">
+          <label class="choice"><input type="radio" name="cardCount" value="1">1</label>
+          <label class="choice"><input type="radio" name="cardCount" value="6">6</label>
+          <label class="choice"><input type="radio" name="cardCount" value="12">12</label>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" id="save">Save</button>
+        <a href="/">Back to display</a>
+      </div>
+      <p class="message" id="message" role="status"></p>
+    </form>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>

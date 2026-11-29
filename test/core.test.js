@@ -1,0 +1,104 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
+const { findAirport } = require('../server/airports');
+const { airlineCode, isNonAirlineOperator, categorize } = require('../server/classify');
+const { plausibleLegs } = require('../server/routes');
+const { parsePlane } = require('../server/poller');
+const { validate } = require('../server/settings');
+const { aircraftName } = require('../server/aircraft-types');
+
+const ORD = findAirport('ORD');
+const DEN = findAirport('KDEN');
+const STL = findAirport('STL');
+const SFO = findAirport('SFO');
+const SBA = findAirport('SBA');
+
+test('finds airports by IATA or ICAO code', () => {
+  assert.equal(ORD.icao, 'KORD');
+  assert.equal(DEN.iata, 'DEN');
+  assert.equal(findAirport('ord').icao, 'KORD');
+  assert.equal(findAirport('XXXX'), null);
+  assert.equal(findAirport(''), null);
+});
+
+test('distance and compass direction', () => {
+  const d = distanceMi(ORD.lat, ORD.lon, DEN.lat, DEN.lon);
+  assert.ok(d > 880 && d < 900, `ORD-DEN should be ~888 mi, got ${d}`);
+  assert.equal(compass(0), 'N');
+  assert.equal(compass(100), 'E');
+  assert.equal(compass(225), 'SW');
+});
+
+test('distance from a flight path', () => {
+  // A plane over Iowa is near the ORD-DEN path.
+  assert.ok(distanceFromPathMi(41.6, -93.6, ORD, DEN) < 40);
+  // A plane at ORD is far from the SBA-SFO path.
+  assert.ok(distanceFromPathMi(ORD.lat, ORD.lon, SBA, SFO) > 1000);
+});
+
+test('rejects a route that does not pass near the plane', () => {
+  const wrong = { airports: [SBA, SFO] };
+  const right = { airports: [STL, ORD] };
+  assert.equal(plausibleLegs(wrong, 41.94, -88.27).length, 0);
+  assert.equal(plausibleLegs(right, 41.94, -88.27).length, 1);
+});
+
+test('airline callsign detection', () => {
+  assert.equal(airlineCode('UAL551'), 'UAL');
+  assert.equal(airlineCode('UAE3U'), 'UAE');
+  assert.equal(airlineCode('SKW713X'), 'SKW');
+  assert.equal(airlineCode('N281RH'), null);
+  assert.equal(airlineCode('C178'), null);
+  assert.ok(isNonAirlineOperator('RCH'));
+  assert.ok(!isNonAirlineOperator('DAL'));
+});
+
+const plane = (extra) => ({ lat: 41.95, lon: -88.27, altitudeFt: 5000, rate: 0, track: 90, distanceMi: 15, ...extra });
+
+test('categorizes by route', () => {
+  assert.equal(categorize(plane(), ORD, [{ from: ORD, to: DEN }]).category, 'departing');
+  assert.equal(categorize(plane(), ORD, [{ from: STL, to: ORD }]).category, 'arriving');
+  const other = categorize(plane(), ORD, [{ from: STL, to: DEN }]);
+  assert.equal(other.category, 'other');
+  assert.equal(other.guessed, false);
+});
+
+test('guesses category when the route is unknown', () => {
+  // West of ORD, flying east (toward it) and descending.
+  const arriving = categorize(plane({ rate: -1200, track: 90 }), ORD, []);
+  assert.deepEqual([arriving.category, arriving.guessed], ['arriving', true]);
+  // West of ORD, flying west (away) and climbing.
+  const departing = categorize(plane({ rate: 2000, track: 270 }), ORD, []);
+  assert.deepEqual([departing.category, departing.guessed], ['departing', true]);
+  // High and level: just passing by.
+  assert.equal(categorize(plane({ altitudeFt: 36000 }), ORD, []).category, 'other');
+});
+
+test('ignores planes on the ground and stale positions', () => {
+  const ac = { hex: 'a1', flight: 'UAL1 ', lat: 41.97, lon: -87.9, alt_baro: 'ground' };
+  assert.equal(parsePlane(ac, ORD), null);
+  assert.equal(parsePlane({ ...ac, alt_baro: 3000, seen_pos: 120 }, ORD), null);
+  const p = parsePlane({ ...ac, alt_baro: 3000, gs: 200, baro_rate: -800 }, ORD);
+  assert.equal(p.callsign, 'UAL1');
+  assert.equal(p.speedMph, 230);
+});
+
+test('validates settings', () => {
+  const good = { airport: 'kord', radiusMi: 25, categories: { departing: true, arriving: false, other: true }, cardCount: 12 };
+  assert.equal(validate(good).settings.airport, 'KORD');
+  assert.match(validate({ ...good, airport: 'ZZZZ' }).error, /known airport/);
+  assert.match(validate({ ...good, radiusMi: 101 }).error, /Radius/);
+  assert.match(validate({ ...good, radiusMi: 2.5 }).error, /Radius/);
+  assert.match(validate({ ...good, categories: {} }).error, /at least one/);
+  assert.match(validate({ ...good, cardCount: 4 }).error, /1, 6 or 12/);
+});
+
+test('readable aircraft names', () => {
+  assert.equal(aircraftName('B738', 'BOEING 737-800'), 'Boeing 737-800');
+  assert.equal(aircraftName('ZZZZ', 'AIRBUS A-320'), 'Airbus A320');
+  assert.equal(aircraftName('ZZZZ', null), 'ZZZZ');
+});

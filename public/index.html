@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flight Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="display">
+  <header class="topbar">
+    <div class="airport">
+      <span class="airport-code" id="airport-code">—</span>
+      <span class="airport-name" id="airport-name">Loading…</span>
+    </div>
+    <div class="counts" id="counts" aria-label="Flights in range"></div>
+    <div class="clock" id="clock"></div>
+  </header>
+
+  <main class="board" id="board" data-cards="6" aria-live="polite"></main>
+
+  <footer class="bottombar">
+    <span class="status" id="status"></span>
+    <span class="credits">
+      Aircraft data: <a href="https://adsb.fi" target="_blank" rel="noopener">adsb.fi</a>
+      · Routes: <a href="https://www.adsb.lol" target="_blank" rel="noopener">adsb.lol</a>,
+      <a href="https://www.adsbdb.com" target="_blank" rel="noopener">adsbdb</a>
+    </span>
+    <a class="settings-link" href="/settings" aria-label="Settings" title="Settings">⚙ Settings</a>
+  </footer>
+
+  <template id="card-template">
+    <article class="card">
+      <div class="band"><span class="band-label"></span><span class="band-distance"></span></div>
+      <div class="card-body">
+        <div class="flight-line">
+          <span class="flight-number"></span>
+          <span class="airline"></span>
+        </div>
+        <div class="route"></div>
+        <div class="aircraft"></div>
+        <dl class="stats">
+          <div><dt>Altitude</dt><dd class="altitude"></dd></div>
+          <div><dt>Speed</dt><dd class="speed"></dd></div>
+        </dl>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>
