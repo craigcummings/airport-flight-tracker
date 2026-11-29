@@ -1,0 +1,147 @@
+# Airport Flight Tracker — Spec (v1)
+
+A wall display for a Raspberry Pi 4 that shows live commercial flights near an
+airport you choose, as a grid of cards on a standard monitor.
+
+## Goals
+
+- Show commercial airline flights near a selected airport, closest first.
+- Show each flight's route (origin → destination) and whether it is departing
+  from, arriving at, or just passing the selected airport.
+- Run reliably and lightly on a Raspberry Pi 4 with 1 GB RAM.
+- Use only free data sources. No paid services, no accounts required.
+
+## Features
+
+### 1. Airport and radius
+- The user enters an airport code, either IATA (`ORD`) or ICAO (`KORD`).
+  Airports worldwide are supported.
+- The user sets a search radius in miles: **5–100, default 25**.
+- Distances are measured from the airport's reference point.
+
+### 2. Flight categories
+Only **commercial airline flights** are shown. Private planes, helicopters and
+military aircraft are excluded.
+
+Each flight falls into one category, and the user can turn each one on or off
+(any combination):
+
+| Category  | Rule                                                        |
+|-----------|-------------------------------------------------------------|
+| Departing | Route origin is the selected airport                        |
+| Arriving  | Route destination is the selected airport                   |
+| Other     | Commercial flight in the area not departing from or arriving at the selected airport |
+
+Each card has a colored band and label showing its category. Colors are chosen
+to stay distinguishable for color-blind viewers, and the text label is always
+shown, so color is never the only cue.
+
+**When a route is unknown or missing**, the category is guessed from flight
+behavior near the airport: climbing away from it is treated as departing, and
+descending toward it as arriving. Otherwise the flight is "other". A guessed
+category is marked on the card, e.g. "Arriving?".
+
+### 3. Card count
+The user picks **1, 6 or 12 cards**:
+- 1 card: one large card filling the screen
+- 6 cards: a 3 × 2 grid
+- 12 cards: a 4 × 3 grid
+
+The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
+
+### 4. Refresh
+- Data refreshes every **30 seconds**.
+- After each refresh, the cards show the N flights **closest to the airport**
+  from the enabled categories (N = the card count).
+- Planes on the ground (taxiing or parked) are excluded.
+- If there are fewer flights than cards, the extra slots stay empty with a
+  quiet "No more flights in range" note.
+
+### Card contents
+- Airline name
+- Flight number (IATA style when known, e.g. `UA 1234`, otherwise the callsign)
+- Route with city and code, e.g. `Chicago ORD → Denver DEN`
+- Aircraft type, e.g. `Boeing 737-800`
+- Altitude (feet), with a climbing or descending indicator
+- Ground speed (mph)
+- Distance from the airport (miles) and compass direction, e.g. `8 mi NE`
+- Category band and label
+
+### Settings
+- A settings page, reachable from any phone or computer on the home network
+  (e.g. `http://<pi-address>:8080/settings`) and also on the Pi itself.
+- Settings: airport code, radius, enabled categories, card count.
+- Changes apply at the next refresh without restarting, and are saved so they
+  survive a reboot.
+
+### Startup
+- On boot, the Pi starts the app and opens the display full screen (kiosk
+  mode), with no keyboard or mouse needed.
+
+## Units
+Miles, feet and mph throughout.
+
+## Data sources
+
+| Purpose               | Source | Notes |
+|-----------------------|--------|-------|
+| Live aircraft positions | [adsb.fi Open Data API](https://github.com/adsbfi/opendata) — `/api/v3/lat/{lat}/lon/{lon}/dist/{nm}` | Free, no key. Limit 1 request/sec, so one request every 30 s is well within it. Personal, non-commercial use only; **must credit adsb.fi with a link**, shown on the display. Radius is in nautical miles (max 250). |
+| Flight routes (primary) | adsb.lol `POST /api/0/routeset` | Free and not metered. Looks up many callsigns in one request. |
+| Flight routes (fallback) | adsbdb.com `GET /v0/callsign/{callsign}` | Used for callsigns adsb.lol doesn't know. Route data may not be copied or republished, so it is only cached locally. |
+| Airport locations       | [OurAirports](https://ourairports.com/data/) | Public domain. A trimmed copy (airports with an IATA code) ships with the app. |
+| Aircraft type names     | Type code from the ADS-B data, mapped to a readable name with a small bundled table | |
+
+**Commercial filter:** a flight counts as commercial if its route lookup
+returns an airline, or its callsign matches an airline pattern (3-letter ICAO
+airline code + flight number, e.g. `DAL456`).
+
+**Route caching:** routes are cached by callsign for 12 hours, so each flight
+is looked up only once while it's in view. This keeps network and CPU use low.
+
+## Architecture
+
+```
+Raspberry Pi 4
+┌───────────────────────────────────────────────────────────┐
+│ Node.js server (no external packages)                     │
+│  • every 30 s: fetch aircraft from adsb.fi                │
+│  • look up new callsigns' routes (adsb.lol → adsbdb)      │
+│  • filter, categorize, sort by distance                   │
+│  • serves: display page, settings page, /api/flights JSON │
+│  • saves settings to settings.json                        │
+└───────────────────────────────────────────────────────────┘
+          ▲                                    ▲
+          │ http://localhost:8080              │ http://<pi>:8080/settings
+  Chromium in kiosk mode (monitor)      phone / PC on home Wi-Fi
+```
+
+- **Server:** Node.js using only built-in modules (`http`, `fetch`, `fs`), so
+  there's nothing to install from npm and memory use stays small.
+- **Front end:** plain HTML, CSS and JavaScript. No framework, no build step.
+- **Only the server calls the external APIs.** The display page polls the
+  local server, so opening extra browser tabs never adds API traffic.
+- **Memory budget:** under ~100 MB for the server. Chromium showing one simple
+  page should keep the whole system comfortably within 1 GB.
+
+## Error handling
+- If a data source is unreachable or rate-limited, keep showing the last
+  results with a small "Data delayed — last updated 2 min ago" notice, and back
+  off before retrying.
+- An unknown airport code shows an error on the settings page and keeps the
+  previous airport.
+- A missing route shows "Route unknown" and falls back to the category guess.
+
+## Development and deployment
+1. Build and test on the Windows PC, viewing the display in a browser.
+2. Push to GitHub.
+3. On the Pi (Raspberry Pi OS with desktop, on the network): install Node.js,
+   clone the repo, and run a setup script that turns on auto-start and kiosk
+   mode.
+4. Updates: `git pull` on the Pi and restart the service.
+
+## Out of scope for v1
+- Airline logos (image licensing and storage on the Pi)
+- A map view
+- Showing private, military or helicopter traffic
+- Physical LED panel hardware
+- Flight history or statistics
