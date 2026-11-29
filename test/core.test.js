@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
-const { findAirport } = require('../server/airports');
+const { findAirport, searchAirports } = require('../server/airports');
 const { airlineCode, isNonAirlineOperator, isPrivateType, isA380, categorize } = require('../server/classify');
 const { plausibleLegs } = require('../server/routes');
 const { parsePlane, groupIntoRows } = require('../server/poller');
@@ -24,6 +24,19 @@ test('finds airports by IATA or ICAO code', () => {
   assert.equal(findAirport('ord').icao, 'KORD');
   assert.equal(findAirport('XXXX'), null);
   assert.equal(findAirport(''), null);
+});
+
+test('searches airports by code, city or name', () => {
+  const codes = (q) => searchAirports(q).map((a) => a.iata);
+  assert.equal(codes('dubai')[0], 'DXB');
+  assert.equal(codes('DXB')[0], 'DXB');
+  assert.equal(codes('omdb')[0], 'DXB');
+  assert.equal(codes('heathrow')[0], 'LHR');
+  assert.ok(codes('london').slice(0, 5).includes('LHR'));
+  assert.equal(codes('zurich')[0], 'ZRH'); // matches "Zürich"
+  assert.ok(codes('chicago').includes('ORD'));
+  assert.deepEqual(codes('x'), []); // too short
+  assert.ok(searchAirports('a').length === 0 && searchAirports('ai').length <= 8);
 });
 
 test('distance and compass direction', () => {

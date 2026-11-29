@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const poller = require('./poller');
 const { getLogo } = require('./logos');
+const { searchAirports } = require('./airports');
 const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX, REFRESH_OPTIONS } = require('./settings');
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -73,6 +74,10 @@ async function handle(req, res) {
 
   if (req.method === 'GET' && PAGES[url.pathname]) return sendFile(res, PAGES[url.pathname]);
   if (req.method === 'GET' && url.pathname === '/api/flights') return sendJson(res, 200, flightsResponse());
+  if (req.method === 'GET' && url.pathname === '/api/airports') {
+    const q = (url.searchParams.get('q') || '').slice(0, 60);
+    return sendJson(res, 200, { airports: searchAirports(q) });
+  }
   if (req.method === 'GET' && url.pathname === '/api/settings') {
     return sendJson(res, 200, {
       settings: poller.state.settings,

@@ -13,10 +13,14 @@
 
     <form id="settings-form" novalidate>
       <div class="field">
-        <label for="airport">Airport code</label>
-        <input type="text" id="airport" name="airport" maxlength="4" autocomplete="off"
-               autocapitalize="characters" spellcheck="false" required>
-        <span class="hint">A 3-letter code like ORD, or 4-letter like KORD. Any airport worldwide.</span>
+        <label for="airport">Airport</label>
+        <div class="combo">
+          <input type="text" id="airport" name="airport" maxlength="60" autocomplete="off"
+                 spellcheck="false" required role="combobox" aria-autocomplete="list"
+                 aria-expanded="false" aria-controls="airport-list" aria-describedby="airport-hint">
+          <ul class="suggestions" id="airport-list" role="listbox" hidden></ul>
+        </div>
+        <span class="hint" id="airport-hint">Type a code (ORD, KORD), city or airport name, then pick from the list.</span>
       </div>
 
       <div class="field">

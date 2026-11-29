@@ -15,8 +15,11 @@ airport you choose, as a grid of cards on a standard monitor.
 ## Features
 
 ### 1. Airport and radius
-- The user enters an airport code, either IATA (`ORD`) or ICAO (`KORD`).
-  Airports worldwide are supported.
+- The user picks an airport by typing a code (IATA `ORD` or ICAO `KORD`), a
+  city (`dubai`) or part of a name (`heathrow`). Matching airports appear in a
+  list as they type, busiest airports first; arrow keys and Enter, or a click,
+  pick one. Pressing Save without picking uses the best match. Airports
+  worldwide are supported.
 - The user sets a search radius in miles: **5–100, default 25**.
 - Distances are measured from the airport's reference point.
 
