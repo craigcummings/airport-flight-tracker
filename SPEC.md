@@ -5,7 +5,8 @@ airport you choose, as a grid of cards on a standard monitor.
 
 ## Goals
 
-- Show commercial airline flights near a selected airport, closest first.
+- Show commercial airline flights near a selected airport, in a row per
+  category, soonest first.
 - Show each flight's route (origin → destination) and whether it is departing
   from, arriving at, or just passing the selected airport.
 - Run reliably and lightly on a Raspberry Pi 4 with 1 GB RAM.
@@ -41,18 +42,20 @@ behavior near the airport: climbing away from it is treated as departing, and
 descending toward it as arriving. Otherwise the flight is "other". A guessed
 category is marked on the card, e.g. "Arriving?".
 
-### 3. Card count
-The user picks **1, 6 or 12 cards**:
-- 1 card: one large card filling the screen
-- 6 cards: a 3 × 2 grid
-- 12 cards: a 4 × 3 grid
+### 3. Rows and flights per row
+Each enabled category gets **its own row**, always in the same order:
+Departing, Arriving, Other. Turning a category off removes its row, and the
+remaining rows grow to fill the screen.
+
+The user picks **1–4 flights per row**. Cards on screen = rows × flights per
+row, e.g. 3 rows × 3 = 9 cards, or 1 row × 1 = a single full-screen card.
 
 The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 
 ### 4. Refresh
 - Data refreshes every **30 seconds**.
-- After each refresh, the cards show the N flights from the enabled
-  categories (N = the card count) that are **closest in time** to the airport:
+- After each refresh, each row shows its category's flights that are
+  **closest in time** to the airport:
   - Arriving: estimated minutes until landing
   - Departing: estimated minutes since takeoff
   - Other: minutes to fly from its position to the airport (distance ÷ speed)
@@ -61,8 +64,9 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
   1,500 ft/min above that). Straight-line distance ÷ speed is used as a minimum.
   Cards show the estimate, e.g. "Lands in ~4 min" or "Took off ~3 min ago".
 - Planes on the ground (taxiing or parked) are excluded.
-- If there are fewer flights than cards, the extra slots stay empty with a
-  quiet "No more flights in range" note.
+- If a row has fewer flights than slots, the extra slots stay empty. A row
+  with no flights at all shows a quiet note, e.g. "No departures within 25
+  miles right now".
 
 ### Card contents
 - Airline name
@@ -78,7 +82,7 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 ### Settings
 - A settings page, reachable from any phone or computer on the home network
   (e.g. `http://<pi-address>:8080/settings`) and also on the Pi itself.
-- Settings: airport code, radius, enabled categories, card count.
+- Settings: airport code, radius, enabled categories, flights per row.
 - Changes apply at the next refresh without restarting, and are saved so they
   survive a reboot.
 

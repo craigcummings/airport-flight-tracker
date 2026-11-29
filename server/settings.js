@@ -4,18 +4,20 @@ const fs = require('fs');
 const path = require('path');
 const { findAirport } = require('./airports');
 
-const SETTINGS_FILE = path.join(__dirname, '..', 'settings.json');
+// SETTINGS_FILE can point elsewhere, e.g. to test without touching your settings.
+const SETTINGS_FILE = process.env.SETTINGS_FILE || path.join(__dirname, '..', 'settings.json');
 
 const DEFAULTS = {
   airport: 'ORD',
   radiusMi: 25,
   categories: { departing: true, arriving: true, other: true },
-  cardCount: 6,
+  perRow: 3,
 };
 
 const RADIUS_MIN = 5;
 const RADIUS_MAX = 100;
-const CARD_COUNTS = [1, 6, 12];
+const PER_ROW_MIN = 1;
+const PER_ROW_MAX = 4;
 
 /**
  * Checks user-submitted settings. Returns { settings } when valid,
@@ -35,11 +37,11 @@ function validate(input) {
   if (!categories.departing && !categories.arriving && !categories.other) {
     return { error: 'Choose at least one kind of flight to show.' };
   }
-  const cardCount = Number(input?.cardCount);
-  if (!CARD_COUNTS.includes(cardCount)) {
-    return { error: 'Number of cards must be 1, 6 or 12.' };
+  const perRow = Number(input?.perRow);
+  if (!Number.isInteger(perRow) || perRow < PER_ROW_MIN || perRow > PER_ROW_MAX) {
+    return { error: `Flights per row must be from ${PER_ROW_MIN} to ${PER_ROW_MAX}.` };
   }
-  return { settings: { airport: airportCode, radiusMi, categories, cardCount } };
+  return { settings: { airport: airportCode, radiusMi, categories, perRow } };
 }
 
 function loadSettings() {
@@ -59,4 +61,4 @@ function saveSettings(settings) {
   fs.renameSync(tmp, SETTINGS_FILE);
 }
 
-module.exports = { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, CARD_COUNTS };
+module.exports = { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX };

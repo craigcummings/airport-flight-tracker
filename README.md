@@ -6,7 +6,8 @@ arriving or just passing by.
 
 - Pick any airport worldwide and a radius of 5–100 miles
 - Show departing flights, arriving flights, other airline flights nearby, or any mix
-- Show 1, 6 or 12 cards, always the flights closest to the airport
+- Each kind of flight gets its own row, with 1–4 flights per row
+- Sorted by time: next to land, or most recently departed, first
 - Refreshes every 30 seconds
 - Change settings from your phone or PC on your home Wi-Fi
 

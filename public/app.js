@@ -6,6 +6,7 @@
 
 const CHECK_EVERY_MS = 5000;
 const LABELS = { departing: 'Departing', arriving: 'Arriving', other: 'Other' };
+const EMPTY_NAMES = { departing: 'departures', arriving: 'arrivals', other: 'other airline flights' };
 const TREND_ARROWS = { climbing: '▲', descending: '▼', level: '' };
 
 const board = document.getElementById('board');
@@ -59,15 +60,15 @@ function buildCard(f) {
   return card;
 }
 
-function emptySlot(text) {
+function emptySlot(text, category) {
   const div = document.createElement('div');
-  div.className = 'card empty';
+  div.className = `card empty cat-${category}`;
   div.textContent = text;
   return div;
 }
 
 function render(data) {
-  const { settings, airport, flights, counts } = data;
+  const { settings, airport, rows, counts } = data;
   document.getElementById('airport-code').textContent = airport ? airport.code : '—';
   document.getElementById('airport-name').textContent = airport ? airport.name : '';
   document.title = airport ? `Flights near ${airport.code}` : 'Flight Tracker';
@@ -83,13 +84,30 @@ function render(data) {
       return span;
     }));
 
-  board.dataset.cards = settings.cardCount;
-  const cards = flights.map(buildCard);
+  // One row per enabled category, each with `perRow` slots.
+  const enabled = ['departing', 'arriving', 'other'].filter((c) => settings.categories[c]);
+  board.style.gridTemplateRows = `repeat(${enabled.length}, minmax(0, 1fr))`;
+  board.style.gridTemplateColumns = `repeat(${settings.perRow}, minmax(0, 1fr))`;
+  board.dataset.perRow = settings.perRow;
+
   const loading = data.updatedAt == null && !data.error;
-  for (let i = cards.length; i < settings.cardCount; i++) {
-    const text = loading ? 'Looking for flights…'
-      : i === 0 ? `No flights within ${settings.radiusMi} miles right now` : 'No more flights in range';
-    cards.push(emptySlot(i === 0 || !loading ? text : ''));
+  const cards = [];
+  for (const category of enabled) {
+    const flights = rows.find((r) => r.category === category)?.flights || [];
+    if (flights.length === 0) {
+      // Nothing in this category: one message across the whole row.
+      const slot = emptySlot(loading ? 'Looking for flights…'
+        : `No ${EMPTY_NAMES[category]} within ${settings.radiusMi} miles right now`, category);
+      slot.style.gridColumn = `span ${settings.perRow}`;
+      cards.push(slot);
+      continue;
+    }
+    flights.forEach((f) => cards.push(buildCard(f)));
+    for (let i = flights.length; i < settings.perRow; i++) {
+      const blank = document.createElement('div');
+      blank.className = 'slot-blank';
+      cards.push(blank);
+    }
   }
   board.replaceChildren(...cards);
 }

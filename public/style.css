@@ -57,9 +57,7 @@ body.idle, body.idle * { cursor: none !important; }
   gap: var(--gap);
   min-height: 0;
 }
-.board[data-cards="1"] { grid-template: 1fr / 1fr; }
-.board[data-cards="6"] { grid-template: repeat(2, 1fr) / repeat(3, 1fr); }
-.board[data-cards="12"] { grid-template: repeat(3, 1fr) / repeat(4, 1fr); }
+/* Rows and columns are set from the settings in app.js. */
 
 .cat-departing { --cat: var(--departing); }
 .cat-arriving { --cat: var(--arriving); }
@@ -169,6 +167,7 @@ body.idle, body.idle * { cursor: none !important; }
   padding: 1em;
   background: transparent;
   border-style: dashed;
+  border-left: 4px solid var(--cat);
   color: var(--muted);
   font-size: clamp(12px, 1.3vw, 28px);
 }
@@ -201,7 +200,9 @@ body.idle, body.idle * { cursor: none !important; }
   /* Phones: stack cards so the display page is still readable. */
   body.display { height: auto; overflow: auto; }
   .topbar { flex-wrap: wrap; gap: 0.5em 1em; }
-  .board[data-cards] { grid-template: none; grid-auto-rows: 220px; grid-template-columns: 1fr; }
+  .board { grid-template: none !important; grid-auto-rows: 220px; grid-template-columns: 1fr !important; }
+  .slot-blank { display: none; }
+  .card.empty { grid-column: auto !important; }
   .bottombar { flex-wrap: wrap; }
 }
 
@@ -236,7 +237,7 @@ input[type="text"] { text-transform: uppercase; letter-spacing: 0.05em; }
 input:focus-visible { outline: 2px solid var(--departing); outline-offset: 1px; }
 
 .choices { display: grid; gap: 0.5em; }
-.choices.row { grid-template-columns: repeat(3, 1fr); }
+.choices.row { grid-template-columns: repeat(4, 1fr); }
 .choice {
   display: flex; align-items: center; gap: 0.6em;
   padding: 0.65em 0.8em;

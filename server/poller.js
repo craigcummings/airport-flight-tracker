@@ -23,7 +23,7 @@ const MIN_AIRBORNE_KNOTS = 50;
 const state = {
   settings: null,
   airport: null,
-  flights: [],
+  rows: [],            // [{ category, flights }] in display order
   counts: { departing: 0, arriving: 0, other: 0 },
   updatedAt: null,     // when data was last fetched successfully
   error: null,         // message for the display when the latest fetch failed
@@ -118,6 +118,21 @@ async function buildFlights(aircraft, airport, settings) {
   return flights;
 }
 
+const CATEGORY_ORDER = ['departing', 'arriving', 'other'];
+
+/**
+ * One row per enabled category, each holding that category's soonest flights
+ * (flights are already sorted by time).
+ */
+function groupIntoRows(flights, settings) {
+  return CATEGORY_ORDER
+    .filter((c) => settings.categories[c])
+    .map((category) => ({
+      category,
+      flights: flights.filter((f) => f.category === category).slice(0, settings.perRow),
+    }));
+}
+
 async function poll() {
   if (running) return;
   running = true;
@@ -136,9 +151,7 @@ async function poll() {
       all.forEach((f) => counts[f.category]++);
       state.airport = airport;
       state.counts = counts;
-      state.flights = all
-        .filter((f) => settings.categories[f.category])
-        .slice(0, settings.cardCount);
+      state.rows = groupIntoRows(all, settings);
       state.updatedAt = Date.now();
       state.error = null;
       state.version++;
@@ -170,7 +183,7 @@ function setSettings(settings) {
   state.settings = settings;
   state.airport = findAirport(settings.airport);
   if (airportChanged) {
-    state.flights = [];
+    state.rows = [];
     state.counts = { departing: 0, arriving: 0, other: 0 };
     state.updatedAt = null;
   }
@@ -184,4 +197,4 @@ function start(settings) {
   setSettings(settings);
 }
 
-module.exports = { start, setSettings, state, parsePlane, buildFlights };
+module.exports = { start, setSettings, state, parsePlane, buildFlights, groupIntoRows };

@@ -8,7 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const poller = require('./poller');
-const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, CARD_COUNTS } = require('./settings');
+const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX } = require('./settings');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0'; // reachable from phones on the home network
@@ -55,12 +55,12 @@ function readBody(req, limit = 10000) {
 }
 
 function flightsResponse() {
-  const { settings, airport, flights, counts, updatedAt, error, version } = poller.state;
+  const { settings, airport, rows, counts, updatedAt, error, version } = poller.state;
   return {
     version,
     settings,
     airport: airport && { code: airport.iata, icao: airport.icao, name: airport.name, city: airport.city },
-    flights,
+    rows,
     counts,
     updatedAt,
     error,
@@ -75,7 +75,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/settings') {
     return sendJson(res, 200, {
       settings: poller.state.settings,
-      limits: { radiusMin: RADIUS_MIN, radiusMax: RADIUS_MAX, cardCounts: CARD_COUNTS },
+      limits: { radiusMin: RADIUS_MIN, radiusMax: RADIUS_MAX, perRowMin: PER_ROW_MIN, perRowMax: PER_ROW_MAX },
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/settings') {

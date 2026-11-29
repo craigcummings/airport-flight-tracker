@@ -7,7 +7,7 @@ const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
 const { findAirport } = require('../server/airports');
 const { airlineCode, isNonAirlineOperator, isPrivateType, categorize } = require('../server/classify');
 const { plausibleLegs } = require('../server/routes');
-const { parsePlane } = require('../server/poller');
+const { parsePlane, groupIntoRows } = require('../server/poller');
 const { validate } = require('../server/settings');
 const { aircraftName } = require('../server/aircraft-types');
 const { estimateMinutes } = require('../server/timing');
@@ -99,6 +99,10 @@ test('guesses category when the route is unknown', () => {
   assert.deepEqual([departing.category, departing.guessed], ['departing', true]);
   // High and level: just passing by.
   assert.equal(categorize(plane({ altitudeFt: 36000 }), ORD, []).category, 'other');
+  // Real case: climbing out of Oakland, 10 mi from SFO at 475 ft. Too low to
+  // have departed SFO, so it's not guessed as an SFO departure.
+  const oak = { lat: 37.72, lon: -122.22, altitudeFt: 475, rate: 1500, track: 45, distanceMi: 10 };
+  assert.equal(categorize(oak, SFO, []).category, 'other');
 });
 
 test('ignores planes on the ground and stale positions', () => {
@@ -111,13 +115,26 @@ test('ignores planes on the ground and stale positions', () => {
 });
 
 test('validates settings', () => {
-  const good = { airport: 'kord', radiusMi: 25, categories: { departing: true, arriving: false, other: true }, cardCount: 12 };
+  const good = { airport: 'kord', radiusMi: 25, categories: { departing: true, arriving: false, other: true }, perRow: 4 };
   assert.equal(validate(good).settings.airport, 'KORD');
   assert.match(validate({ ...good, airport: 'ZZZZ' }).error, /known airport/);
   assert.match(validate({ ...good, radiusMi: 101 }).error, /Radius/);
   assert.match(validate({ ...good, radiusMi: 2.5 }).error, /Radius/);
   assert.match(validate({ ...good, categories: {} }).error, /at least one/);
-  assert.match(validate({ ...good, cardCount: 4 }).error, /1, 6 or 12/);
+  assert.match(validate({ ...good, perRow: 5 }).error, /per row/);
+  assert.match(validate({ ...good, perRow: 0 }).error, /per row/);
+  assert.match(validate({ ...good, perRow: 2.5 }).error, /per row/);
+});
+
+test('groups flights into one row per enabled category', () => {
+  const f = (category, minutes) => ({ category, minutes });
+  const flights = [f('arriving', 1), f('departing', 2), f('arriving', 3), f('arriving', 4), f('other', 5)];
+  const rows = groupIntoRows(flights, {
+    categories: { departing: true, arriving: true, other: false }, perRow: 2,
+  });
+  assert.deepEqual(rows.map((r) => r.category), ['departing', 'arriving']);
+  assert.deepEqual(rows[0].flights.map((x) => x.minutes), [2]);
+  assert.deepEqual(rows[1].flights.map((x) => x.minutes), [1, 3]); // soonest two only
 });
 
 test('estimates minutes to landing and since takeoff', () => {

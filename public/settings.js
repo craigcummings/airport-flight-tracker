@@ -15,7 +15,7 @@ function fill(settings) {
   form.departing.checked = settings.categories.departing;
   form.arriving.checked = settings.categories.arriving;
   form.other.checked = settings.categories.other;
-  form.querySelector(`input[name="cardCount"][value="${settings.cardCount}"]`).checked = true;
+  form.querySelector(`input[name="perRow"][value="${settings.perRow}"]`).checked = true;
 }
 
 async function load() {
@@ -42,7 +42,7 @@ form.addEventListener('submit', async (event) => {
       arriving: form.arriving.checked,
       other: form.other.checked,
     },
-    cardCount: Number(form.querySelector('input[name="cardCount"]:checked')?.value),
+    perRow: Number(form.querySelector('input[name="perRow"]:checked')?.value),
   };
 
   saveButton.disabled = true;

@@ -21,6 +21,8 @@ function isPrivateType(typeCode) {
   return Boolean(typeCode && PRIVATE_TYPES.test(typeCode));
 }
 
+const MIN_FT_PER_MI = 150;
+
 function airlineCode(callsign) {
   return AIRLINE_CALLSIGN.test(callsign) ? callsign.slice(0, 3) : null;
 }
@@ -68,8 +70,12 @@ function categorize(plane, airport, legs) {
     return { category: 'other', guessed: false, leg: legs[0] };
   }
 
-  // No believable route: guess from motion close to the airport.
-  const lowAndClose = plane.distanceMi <= 30 && plane.altitudeFt <= 15000;
+  // No believable route: guess from motion close to the airport. The plane must
+  // also be high enough for its distance (a normal climb or glide path gains
+  // well over 150 ft per mile), or it's using a different, nearby airport.
+  const heightFt = plane.altitudeFt - (airport.elevationFt || 0);
+  const highEnough = heightFt >= plane.distanceMi * MIN_FT_PER_MI;
+  const lowAndClose = plane.distanceMi <= 30 && heightFt <= 15000 && highEnough;
   if (lowAndClose && trend === 'climbing' && away === true) {
     return { category: 'departing', guessed: true, leg: null };
   }
