@@ -45,6 +45,16 @@
         <span class="hint">Each kind of flight you show gets its own row.</span>
       </fieldset>
 
+      <fieldset class="field">
+        <legend>Refresh every</legend>
+        <div class="choices row thirds">
+          <label class="choice"><input type="radio" name="refreshSec" value="10">10 sec</label>
+          <label class="choice"><input type="radio" name="refreshSec" value="30">30 sec</label>
+          <label class="choice"><input type="radio" name="refreshSec" value="60">60 sec</label>
+        </div>
+        <span class="hint">How often to get new flight data.</span>
+      </fieldset>
+
       <div class="actions">
         <button type="submit" id="save">Save</button>
         <a href="/">Back to display</a>

@@ -8,7 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const poller = require('./poller');
-const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX } = require('./settings');
+const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX, REFRESH_OPTIONS } = require('./settings');
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = process.env.HOST || '0.0.0.0'; // reachable from phones on the home network
@@ -75,7 +75,7 @@ async function handle(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/settings') {
     return sendJson(res, 200, {
       settings: poller.state.settings,
-      limits: { radiusMin: RADIUS_MIN, radiusMax: RADIUS_MAX, perRowMin: PER_ROW_MIN, perRowMax: PER_ROW_MAX },
+      limits: { radiusMin: RADIUS_MIN, radiusMax: RADIUS_MAX, perRowMin: PER_ROW_MIN, perRowMax: PER_ROW_MAX, refreshOptions: REFRESH_OPTIONS },
     });
   }
   if (req.method === 'POST' && url.pathname === '/api/settings') {

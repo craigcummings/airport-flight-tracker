@@ -238,6 +238,7 @@ input:focus-visible { outline: 2px solid var(--departing); outline-offset: 1px; 
 
 .choices { display: grid; gap: 0.5em; }
 .choices.row { grid-template-columns: repeat(4, 1fr); }
+.choices.row.thirds { grid-template-columns: repeat(3, 1fr); }
 .choice {
   display: flex; align-items: center; gap: 0.6em;
   padding: 0.65em 0.8em;

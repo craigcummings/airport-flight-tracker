@@ -16,6 +16,7 @@ function fill(settings) {
   form.arriving.checked = settings.categories.arriving;
   form.other.checked = settings.categories.other;
   form.querySelector(`input[name="perRow"][value="${settings.perRow}"]`).checked = true;
+  form.querySelector(`input[name="refreshSec"][value="${settings.refreshSec}"]`).checked = true;
 }
 
 async function load() {
@@ -43,6 +44,7 @@ form.addEventListener('submit', async (event) => {
       other: form.other.checked,
     },
     perRow: Number(form.querySelector('input[name="perRow"]:checked')?.value),
+    refreshSec: Number(form.querySelector('input[name="refreshSec"]:checked')?.value),
   };
 
   saveButton.disabled = true;

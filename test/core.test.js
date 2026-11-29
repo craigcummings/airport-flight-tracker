@@ -115,7 +115,7 @@ test('ignores planes on the ground and stale positions', () => {
 });
 
 test('validates settings', () => {
-  const good = { airport: 'kord', radiusMi: 25, categories: { departing: true, arriving: false, other: true }, perRow: 4 };
+  const good = { airport: 'kord', radiusMi: 25, categories: { departing: true, arriving: false, other: true }, perRow: 4, refreshSec: 10 };
   assert.equal(validate(good).settings.airport, 'KORD');
   assert.match(validate({ ...good, airport: 'ZZZZ' }).error, /known airport/);
   assert.match(validate({ ...good, radiusMi: 101 }).error, /Radius/);
@@ -124,6 +124,9 @@ test('validates settings', () => {
   assert.match(validate({ ...good, perRow: 5 }).error, /per row/);
   assert.match(validate({ ...good, perRow: 0 }).error, /per row/);
   assert.match(validate({ ...good, perRow: 2.5 }).error, /per row/);
+  assert.equal(validate({ ...good, refreshSec: 60 }).settings.refreshSec, 60);
+  assert.match(validate({ ...good, refreshSec: 5 }).error, /Refresh rate/);
+  assert.match(validate({ ...good, refreshSec: undefined }).error, /Refresh rate/);
 });
 
 test('groups flights into one row per enabled category', () => {

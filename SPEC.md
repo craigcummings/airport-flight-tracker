@@ -53,7 +53,7 @@ row, e.g. 3 rows × 3 = 9 cards, or 1 row × 1 = a single full-screen card.
 The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 
 ### 4. Refresh
-- Data refreshes every **30 seconds**.
+- Data refreshes every **10, 30 or 60 seconds** (a setting; default 30).
 - After each refresh, each row shows its category's flights that are
   **closest in time** to the airport:
   - Arriving: estimated minutes until landing
@@ -82,7 +82,8 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 ### Settings
 - A settings page, reachable from any phone or computer on the home network
   (e.g. `http://<pi-address>:8080/settings`) and also on the Pi itself.
-- Settings: airport code, radius, enabled categories, flights per row.
+- Settings: airport code, radius, enabled categories, flights per row,
+  refresh rate.
 - Changes apply at the next refresh without restarting, and are saved so they
   survive a reboot.
 
@@ -97,7 +98,7 @@ Miles, feet and mph throughout.
 
 | Purpose               | Source | Notes |
 |-----------------------|--------|-------|
-| Live aircraft positions | [adsb.fi Open Data API](https://github.com/adsbfi/opendata) — `/api/v3/lat/{lat}/lon/{lon}/dist/{nm}` | Free, no key. Limit 1 request/sec, so one request every 30 s is well within it. Personal, non-commercial use only; **must credit adsb.fi with a link**, shown on the display. Radius is in nautical miles (max 250). |
+| Live aircraft positions | [adsb.fi Open Data API](https://github.com/adsbfi/opendata) — `/api/v3/lat/{lat}/lon/{lon}/dist/{nm}` | Free, no key. Limit 1 request/sec, so one request every 10–60 s is well within it. Personal, non-commercial use only; **must credit adsb.fi with a link**, shown on the display. Radius is in nautical miles (max 250). |
 | Flight routes (primary) | adsb.lol VRS standing data route files: `https://vrs-standing-data.adsb.lol/routes/{first 2 letters}/{callsign}.json` | Public domain (CC0), served from a CDN, no quota. (The `POST /api/0/routeset` endpoint returned empty responses when tested, so it isn't used.) |
 | Flight routes (fallback) | adsbdb.com `GET /v0/callsign/{callsign}` | Used for callsigns adsb.lol doesn't know. Route data may not be copied or republished, so it is only cached locally. |
 | Airline names           | adsbdb.com `GET /v0/airline/{icao}` | Looked up once per airline and saved locally. |
@@ -120,7 +121,7 @@ is looked up only once while it's in view. This keeps network and CPU use low.
 Raspberry Pi 4
 ┌───────────────────────────────────────────────────────────┐
 │ Node.js server (no external packages)                     │
-│  • every 30 s: fetch aircraft from adsb.fi                │
+│  • every 10/30/60 s: fetch aircraft from adsb.fi          │
 │  • look up new callsigns' routes (adsb.lol → adsbdb)      │
 │  • filter, categorize, sort by distance                   │
 │  • serves: display page, settings page, /api/flights JSON │

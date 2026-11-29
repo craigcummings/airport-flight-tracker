@@ -12,12 +12,15 @@ const DEFAULTS = {
   radiusMi: 25,
   categories: { departing: true, arriving: true, other: true },
   perRow: 3,
+  refreshSec: 30,
 };
 
 const RADIUS_MIN = 5;
 const RADIUS_MAX = 100;
 const PER_ROW_MIN = 1;
 const PER_ROW_MAX = 4;
+// adsb.fi allows 1 request per second, so even 10 seconds is well within limits.
+const REFRESH_OPTIONS = [10, 30, 60];
 
 /**
  * Checks user-submitted settings. Returns { settings } when valid,
@@ -41,7 +44,11 @@ function validate(input) {
   if (!Number.isInteger(perRow) || perRow < PER_ROW_MIN || perRow > PER_ROW_MAX) {
     return { error: `Flights per row must be from ${PER_ROW_MIN} to ${PER_ROW_MAX}.` };
   }
-  return { settings: { airport: airportCode, radiusMi, categories, perRow } };
+  const refreshSec = Number(input?.refreshSec);
+  if (!REFRESH_OPTIONS.includes(refreshSec)) {
+    return { error: `Refresh rate must be ${REFRESH_OPTIONS.join(', ')} seconds.` };
+  }
+  return { settings: { airport: airportCode, radiusMi, categories, perRow, refreshSec } };
 }
 
 function loadSettings() {
@@ -61,4 +68,4 @@ function saveSettings(settings) {
   fs.renameSync(tmp, SETTINGS_FILE);
 }
 
-module.exports = { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX };
+module.exports = { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX, REFRESH_OPTIONS };

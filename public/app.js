@@ -2,9 +2,9 @@
 
 // Display page: asks the local server for the latest flights every few seconds
 // and redraws the cards when something changed. The server itself only
-// contacts the outside data sources every 30 seconds.
+// contacts the outside data sources at the refresh rate in the settings.
 
-const CHECK_EVERY_MS = 5000;
+const CHECK_EVERY_MS = 2000;
 const LABELS = { departing: 'Departing', arriving: 'Arriving', other: 'Other' };
 const EMPTY_NAMES = { departing: 'departures', arriving: 'arrivals', other: 'other airline flights' };
 const TREND_ARROWS = { climbing: '▲', descending: '▼', level: '' };

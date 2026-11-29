@@ -8,7 +8,7 @@ arriving or just passing by.
 - Show departing flights, arriving flights, other airline flights nearby, or any mix
 - Each kind of flight gets its own row, with 1–4 flights per row
 - Sorted by time: next to land, or most recently departed, first
-- Refreshes every 30 seconds
+- Refreshes every 10, 30 or 60 seconds (your choice)
 - Change settings from your phone or PC on your home Wi-Fi
 
 See [SPEC.md](SPEC.md) for the full design.
@@ -69,7 +69,7 @@ Then press **F5** on the display, or restart the Pi.
 ## How it works
 
 A small Node.js server (no extra packages) fetches aircraft near the airport
-every 30 seconds, looks up each flight's route, keeps airline flights, and works
+every 10, 30 or 60 seconds, looks up each flight's route, keeps airline flights, and works
 out whether each one is departing, arriving or neither. The display page reads
 the results from that server.
 
@@ -92,7 +92,7 @@ To refresh the airport list: `npm run build-airports`.
 ```
 server/      the background server
   index.js       web server and API
-  poller.js      fetches flights every 30 s and builds the cards
+  poller.js      fetches flights on a timer and builds the cards
   routes.js      route lookup and checks
   classify.js    departing / arriving / other, and the airline filter
 public/      the display and settings pages

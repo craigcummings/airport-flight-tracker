@@ -1,6 +1,6 @@
 'use strict';
 
-// Every 30 seconds: fetch aircraft near the airport from adsb.fi, look up
+// Every 10, 30 or 60 seconds (a setting): fetch aircraft near the airport from adsb.fi, look up
 // routes and airlines, keep commercial flights, categorize them, and keep the
 // closest ones ready for the display.
 
@@ -13,7 +13,6 @@ const { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categor
 const { aircraftName } = require('./aircraft-types');
 const { estimateMinutes } = require('./timing');
 
-const POLL_MS = 30 * 1000;
 const MAX_BACKOFF_MS = 5 * 60 * 1000;
 const MI_PER_NM = 1.15078;
 const MPH_PER_KNOT = 1.15078;
@@ -136,8 +135,9 @@ function groupIntoRows(flights, settings) {
 async function poll() {
   if (running) return;
   running = true;
-  let delay = POLL_MS;
   const settings = state.settings;
+  const refreshMs = settings.refreshSec * 1000;
+  let delay = refreshMs;
   try {
     const airport = findAirport(settings.airport);
     const nm = Math.ceil(settings.radiusMi / MI_PER_NM);
@@ -159,7 +159,8 @@ async function poll() {
     failures = 0;
   } catch (err) {
     failures++;
-    delay = Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS);
+    // Back off: wait longer after each failure in a row, up to 5 minutes.
+    delay = Math.min(Math.max(refreshMs, 30000) * 2 ** (failures - 1), MAX_BACKOFF_MS);
     if (err.retryAfterSec) delay = Math.max(delay, err.retryAfterSec * 1000);
     state.error = 'Flight data is delayed — retrying shortly';
     state.version++;
