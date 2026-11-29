@@ -30,43 +30,15 @@ Run the tests with `npm test`.
 
 ## Install on the Raspberry Pi
 
-Requirements: a Raspberry Pi 4 running **Raspberry Pi OS with desktop**, set to
-log in to the desktop automatically (the default), and connected to the internet.
-
-1. Open a terminal on the Pi and download the app:
-   ```
-   git clone https://github.com/craigcummings/airport-flight-tracker.git
-   cd airport-flight-tracker
-   ```
-2. Run the setup script. It asks for your password once:
-   ```
-   bash scripts/setup-pi.sh
-   ```
-3. Restart the Pi: `sudo reboot`. The display opens full screen.
-
-The script prints the settings address to use from your phone, e.g.
-`http://192.168.1.50:8080/settings`.
-
-**Leave full screen:** press **Alt+F4**.
-
-### Updating
+**See [INSTALL-PI.md](INSTALL-PI.md) for step-by-step instructions**, including
+updating, troubleshooting and removal. In short:
 
 ```
-cd ~/airport-flight-tracker
-git pull
-sudo systemctl restart flight-tracker
+git clone https://github.com/craigcummings/airport-flight-tracker.git
+cd airport-flight-tracker
+bash scripts/setup-pi.sh
+sudo reboot
 ```
-
-Then press **F5** on the display, or restart the Pi.
-
-### If something's wrong
-
-| Problem | Try |
-|---|---|
-| Display doesn't open at startup | Run `~/airport-flight-tracker/scripts/kiosk.sh` from a terminal to see any error |
-| "Flight data is delayed" stays on screen | Check the Pi's internet connection. The tracker keeps retrying on its own |
-| Settings page won't open from your phone | Make sure the phone is on the same Wi-Fi, and use the address printed by the setup script |
-| See the tracker's log | `journalctl -u flight-tracker -n 50` |
 
 ## How it works
 
