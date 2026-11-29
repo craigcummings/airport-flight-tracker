@@ -106,6 +106,22 @@ test('categorizes by route', () => {
   assert.equal(other.guessed, false);
 });
 
+test('a plane about to land here is arriving, even with a wrong route', () => {
+  const LAX = findAirport('LAX');
+  const SMF = findAirport('SMF');
+  // Real case: SWA775 at 350 ft, 1.5 mi NE of SFO, descending, heading SW.
+  const swa775 = { lat: 37.6369, lon: -122.3608, altitudeFt: 350, rate: -512, track: 208, distanceMi: 1.5 };
+  const result = categorize(swa775, SFO, [{ from: SMF, to: LAX }]);
+  assert.deepEqual([result.category, result.guessed, result.leg], ['arriving', true, null]);
+  // Same spot, climbing away: departing.
+  const climbing = { ...swa775, altitudeFt: 1200, rate: 2500, track: 30 };
+  assert.equal(categorize(climbing, SFO, [{ from: SMF, to: LAX }]).category, 'departing');
+  // A correct route still wins.
+  assert.equal(categorize(swa775, SFO, [{ from: LAX, to: SFO }]).guessed, false);
+  // Higher up, a route that passes by is still "other".
+  assert.equal(categorize({ ...swa775, altitudeFt: 9000 }, SFO, [{ from: SMF, to: LAX }]).category, 'other');
+});
+
 test('guesses category when the route is unknown', () => {
   // West of ORD, flying east (toward it) and descending.
   const arriving = categorize(plane({ rate: -1200, track: 90 }), ORD, []);

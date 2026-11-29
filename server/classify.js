@@ -22,6 +22,9 @@ function isPrivateType(typeCode) {
 }
 
 const MIN_FT_PER_MI = 150;
+// "At the airport": within this distance and below this height above it.
+const AT_AIRPORT_MI = 4;
+const AT_AIRPORT_FT = 2000;
 
 /** Airbus A380 type codes: A388 (A380-800), plus any future A38x variant. */
 function isA380(typeCode) {
@@ -59,6 +62,16 @@ function headingAway(plane, airport) {
 function categorize(plane, airport, legs) {
   const trend = verticalTrend(plane.rate);
   const away = headingAway(plane, airport);
+  const heightFt = plane.altitudeFt - (airport.elevationFt || 0);
+
+  // Very low and very close: this plane is taking off from or landing at this
+  // airport, whatever a route database says. (Real case: SWA775 at 350 ft,
+  // 1.5 mi from SFO, while the databases listed SMF-LAX-AUS and AUS-OAK.)
+  const atAirport = plane.distanceMi <= AT_AIRPORT_MI && heightFt <= AT_AIRPORT_FT;
+  if (atAirport && !legs.some((l) => l.from.icao === airport.icao || l.to.icao === airport.icao)) {
+    const leaving = trend === 'climbing' || (trend === 'level' && away === true);
+    return { category: leaving ? 'departing' : 'arriving', guessed: true, leg: null };
+  }
 
   if (legs.length) {
     const departing = legs.find((l) => l.from.icao === airport.icao);
@@ -78,7 +91,6 @@ function categorize(plane, airport, legs) {
   // No believable route: guess from motion close to the airport. The plane must
   // also be high enough for its distance (a normal climb or glide path gains
   // well over 150 ft per mile), or it's using a different, nearby airport.
-  const heightFt = plane.altitudeFt - (airport.elevationFt || 0);
   const highEnough = heightFt >= plane.distanceMi * MIN_FT_PER_MI;
   const lowAndClose = plane.distanceMi <= 30 && heightFt <= 15000 && highEnough;
   if (lowAndClose && trend === 'climbing' && away === true) {
