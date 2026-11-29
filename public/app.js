@@ -25,6 +25,14 @@ function routeParts(f) {
   };
 }
 
+// Estimates are rough, so show whole minutes with a "~".
+function timingText(f) {
+  const mins = f.minutes < 1 ? '<1 min' : `~${Math.round(f.minutes)} min`;
+  if (f.category === 'arriving') return `Lands in ${mins}`;
+  if (f.category === 'departing') return `Took off ${mins} ago`;
+  return `${Math.round(f.distanceMi)} mi ${f.direction}`;
+}
+
 function buildCard(f) {
   const card = template.content.firstElementChild.cloneNode(true);
   card.classList.add(`cat-${f.category}`);
@@ -33,7 +41,8 @@ function buildCard(f) {
   const guessed = f.categoryGuessed && f.category !== 'other';
   q('.band-label').textContent = LABELS[f.category] + (guessed ? '?' : '');
   if (guessed) q('.band-label').title = 'Best guess: route not known';
-  q('.band-distance').textContent = `${f.distanceMi} mi ${f.direction}`;
+  q('.band-timing').textContent = timingText(f);
+  q('.distance').textContent = `${Math.round(f.distanceMi)} mi ${f.direction}`;
   q('.flight-number').textContent = f.flightNumber;
   q('.airline').textContent = f.airline;
   const route = routeParts(f);

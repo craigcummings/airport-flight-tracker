@@ -43,7 +43,7 @@ async function main() {
   const col = (name) => header.indexOf(name);
   const iIcao = col('ICAO'), iIata = col('IATA'), iName = col('Name'),
     iLoc = col('Location'), iCountry = col('CountryISO2'),
-    iLat = col('Latitude'), iLon = col('Longitude');
+    iLat = col('Latitude'), iLon = col('Longitude'), iElev = col('AltitudeFeet');
 
   const airports = [];
   for (const line of lines.slice(1)) {
@@ -54,9 +54,10 @@ async function main() {
     const lon = Number(f[iLon]);
     if (!/^[A-Z]{3}$/.test(iata) || !/^[A-Z0-9]{4}$/.test(icao)) continue;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    // Compact row: [icao, iata, name, city, country, lat, lon]
+    const elevFt = Math.round(Number(f[iElev])) || 0;
+    // Compact row: [icao, iata, name, city, country, lat, lon, elevationFt]
     airports.push([icao, iata, f[iName].trim(), f[iLoc].trim(), f[iCountry].trim(),
-      Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4]);
+      Math.round(lat * 1e4) / 1e4, Math.round(lon * 1e4) / 1e4, elevFt]);
   }
 
   airports.sort((a, b) => a[0].localeCompare(b[0]));

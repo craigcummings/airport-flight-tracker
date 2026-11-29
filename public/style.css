@@ -90,7 +90,7 @@ body.idle, body.idle * { cursor: none !important; }
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-.band-distance { font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+.band-timing { font-weight: 700; letter-spacing: 0.02em; text-transform: none; white-space: nowrap; }
 
 .card-body {
   flex: 1;
@@ -142,8 +142,8 @@ body.idle, body.idle * { cursor: none !important; }
 
 .stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4cqw;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 3cqw;
   margin: 0;
   padding-top: 3cqh;
   border-top: 1px solid var(--line);
@@ -156,7 +156,7 @@ body.idle, body.idle * { cursor: none !important; }
 }
 .stats dd {
   margin: 0.15em 0 0;
-  font-size: clamp(12px, min(8cqh, 5.6cqw), 80px);
+  font-size: clamp(11px, min(8cqh, 4.8cqw), 80px);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

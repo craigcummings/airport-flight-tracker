@@ -51,8 +51,15 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 
 ### 4. Refresh
 - Data refreshes every **30 seconds**.
-- After each refresh, the cards show the N flights **closest to the airport**
-  from the enabled categories (N = the card count).
+- After each refresh, the cards show the N flights from the enabled
+  categories (N = the card count) that are **closest in time** to the airport:
+  - Arriving: estimated minutes until landing
+  - Departing: estimated minutes since takeoff
+  - Other: minutes to fly from its position to the airport (distance ÷ speed)
+- Estimates come mainly from height above the airport (airliners descend about
+  1,000 ft per 3 nautical miles, and climb about 2,500 ft/min to 10,000 ft and
+  1,500 ft/min above that). Straight-line distance ÷ speed is used as a minimum.
+  Cards show the estimate, e.g. "Lands in ~4 min" or "Took off ~3 min ago".
 - Planes on the ground (taxiing or parked) are excluded.
 - If there are fewer flights than cards, the extra slots stay empty with a
   quiet "No more flights in range" note.
@@ -66,7 +73,7 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 - Altitude (feet), with a climbing or descending indicator
 - Ground speed (mph)
 - Distance from the airport (miles) and compass direction, e.g. `8 mi NE`
-- Category band and label
+- Category band and label, with the time estimate (or distance, for "Other")
 
 ### Settings
 - A settings page, reachable from any phone or computer on the home network

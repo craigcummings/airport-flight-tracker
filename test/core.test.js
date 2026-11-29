@@ -10,6 +10,7 @@ const { plausibleLegs } = require('../server/routes');
 const { parsePlane } = require('../server/poller');
 const { validate } = require('../server/settings');
 const { aircraftName } = require('../server/aircraft-types');
+const { estimateMinutes } = require('../server/timing');
 
 const ORD = findAirport('ORD');
 const DEN = findAirport('KDEN');
@@ -117,6 +118,23 @@ test('validates settings', () => {
   assert.match(validate({ ...good, radiusMi: 2.5 }).error, /Radius/);
   assert.match(validate({ ...good, categories: {} }).error, /at least one/);
   assert.match(validate({ ...good, cardCount: 4 }).error, /1, 6 or 12/);
+});
+
+test('estimates minutes to landing and since takeoff', () => {
+  const at = (altitudeFt, distanceMi, gsKt) => ({ altitudeFt, distanceMi, gsKt });
+  // Short final: 1,000 ft, 3 mi out at 150 kt -> about a minute.
+  const final = estimateMinutes(at(1000, 3, 150), 'arriving', ORD);
+  assert.ok(final > 0.5 && final < 2, `final approach: ${final}`);
+  // 10,000 ft above the field on descent -> roughly 10-15 minutes.
+  const descent = estimateMinutes(at(10672, 25, 280), 'arriving', ORD);
+  assert.ok(descent > 9 && descent < 16, `descent: ${descent}`);
+  assert.ok(final < descent);
+  // Climbing through 5,000 ft above the field -> about 2 minutes after takeoff.
+  const climb = estimateMinutes(at(5672, 6, 220), 'departing', ORD);
+  assert.ok(climb > 1.5 && climb < 3, `climb: ${climb}`);
+  // Uses height above the airport: 7,000 ft at Denver (5,431 ft) is low.
+  const den = estimateMinutes(at(7000, 4, 150), 'arriving', DEN);
+  assert.ok(den < 2.5, `Denver approach: ${den}`);
 });
 
 test('readable aircraft names', () => {

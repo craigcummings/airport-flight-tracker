@@ -11,6 +11,7 @@ const { lookupRoute, pruneCache } = require('./routes');
 const { lookupAirline, rememberAirline } = require('./airlines');
 const { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categorize } = require('./classify');
 const { aircraftName } = require('./aircraft-types');
+const { estimateMinutes } = require('./timing');
 
 const POLL_MS = 30 * 1000;
 const MAX_BACKOFF_MS = 5 * 60 * 1000;
@@ -50,6 +51,7 @@ function parsePlane(ac, airport) {
     altitudeFt: ac.alt_baro,
     rate: ac.baro_rate ?? ac.geom_rate ?? null,
     track: ac.track ?? null,
+    gsKt: ac.gs ?? null,
     speedMph: ac.gs != null ? Math.round(ac.gs * MPH_PER_KNOT) : null,
     typeCode: ac.t || null,
     typeDesc: ac.desc || null,
@@ -107,10 +109,12 @@ async function buildFlights(aircraft, airport, settings) {
       speedMph: p.speedMph,
       distanceMi: Math.round(p.distanceMi * 10) / 10,
       direction: p.direction,
+      minutes: Math.round(estimateMinutes(p, category, airport) * 10) / 10,
     });
   });
 
-  flights.sort((a, b) => a.distanceMi - b.distanceMi);
+  // Soonest to land / most recently departed first; distance breaks ties.
+  flights.sort((a, b) => a.minutes - b.minutes || a.distanceMi - b.distanceMi);
   return flights;
 }
 

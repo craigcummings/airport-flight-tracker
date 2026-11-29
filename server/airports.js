@@ -10,8 +10,8 @@ function load() {
   const rows = require(path.join(__dirname, '..', 'data', 'airports.json'));
   byIcao = new Map();
   byIata = new Map();
-  for (const [icao, iata, name, city, country, lat, lon] of rows) {
-    const airport = { icao, iata, name, city, country, lat, lon };
+  for (const [icao, iata, name, city, country, lat, lon, elevationFt = 0] of rows) {
+    const airport = { icao, iata, name, city, country, lat, lon, elevationFt };
     byIcao.set(icao, airport);
     // Several small airfields can share an IATA code; keep the first (by ICAO).
     if (!byIata.has(iata)) byIata.set(iata, airport);
