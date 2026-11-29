@@ -100,7 +100,20 @@ body.idle, body.idle * { cursor: none !important; }
   min-height: 0;
 }
 
-.flight-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6em; }
+.flight-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.6em; }
+
+/* Logos sit on a white tile so dark logos stay visible on the dark card. */
+.logo-tile {
+  --size: clamp(18px, min(14cqh, 10cqw), 140px);
+  flex: none;
+  width: var(--size);
+  height: var(--size);
+  padding: calc(var(--size) * 0.08);
+  border-radius: calc(var(--size) * 0.18);
+  background: #fff;
+  overflow: hidden;
+}
+.logo { display: block; width: 100%; height: 100%; object-fit: contain; }
 .flight-number {
   font-size: clamp(16px, min(14cqh, 10cqw), 140px);
   font-weight: 800;

@@ -79,6 +79,12 @@ the results from that server.
 | Flight routes | [adsb.lol](https://www.adsb.lol) route data (public domain), with [adsbdb](https://www.adsbdb.com) as a backup |
 | Airline names | [adsbdb](https://www.adsbdb.com) |
 | Airport list | adsb.lol / VRS standing data (public domain), in `data/airports.json` |
+| Airline logos | [Jxck-S/airline-logos](https://github.com/Jxck-S/airline-logos), downloaded as needed |
+
+**About the logos:** airline logos are trademarks and artwork owned by each
+airline. They are **not** included in this repository. Each device downloads
+the logos it needs into `cache/logos/` (ignored by Git), for personal,
+non-commercial display only. Don't commit or redistribute them.
 
 Route databases are crowd-sourced, so a route is only shown when its flight
 path actually passes near the plane. When a route is unknown, the category is a

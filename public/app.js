@@ -44,6 +44,10 @@ function buildCard(f) {
   if (guessed) q('.band-label').title = 'Best guess: route not known';
   q('.band-timing').textContent = timingText(f);
   q('.distance').textContent = `${Math.round(f.distanceMi)} mi ${f.direction}`;
+  // Logo for the airline flying the plane; the tile disappears if there's none.
+  const logo = q('.logo');
+  logo.addEventListener('error', () => q('.logo-tile').remove(), { once: true });
+  logo.src = `/logos/${f.callsign.slice(0, 3)}.png`;
   q('.flight-number').textContent = f.flightNumber;
   q('.airline').textContent = f.airline;
   const route = routeParts(f);

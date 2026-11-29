@@ -69,6 +69,7 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
   miles right now".
 
 ### Card contents
+- Airline logo, on a small white tile (hidden when no logo is available)
 - Airline name
 - Flight number using the 3-letter ICAO airline code, as broadcast by the
   plane, e.g. `SKW 5332` or `UAL 1234`
@@ -102,6 +103,7 @@ Miles, feet and mph throughout.
 | Flight routes (primary) | adsb.lol VRS standing data route files: `https://vrs-standing-data.adsb.lol/routes/{first 2 letters}/{callsign}.json` | Public domain (CC0), served from a CDN, no quota. (The `POST /api/0/routeset` endpoint returned empty responses when tested, so it isn't used.) |
 | Flight routes (fallback) | adsbdb.com `GET /v0/callsign/{callsign}` | Used for callsigns adsb.lol doesn't know. Route data may not be copied or republished, so it is only cached locally. |
 | Airline names           | adsbdb.com `GET /v0/airline/{icao}` | Looked up once per airline and saved locally. |
+| Airline logos           | Jxck-S/airline-logos on GitHub, by ICAO code (`flightaware_logos/`, then `radarbox_logos/`) | Logos are airline trademarks and are **never stored in the repository**. The server downloads each one on first use into `cache/logos/` (ignored by Git) for personal display only. Missing logos are re-checked weekly. |
 | Airport locations       | adsb.lol VRS standing data `airports.csv` | Public domain (CC0), and uses the same airport codes as the route data. A trimmed copy (airports with an IATA code) ships with the app. |
 | Aircraft type names     | Type code from the ADS-B data, mapped to a readable name with a small bundled table | |
 
@@ -157,7 +159,6 @@ Raspberry Pi 4
 4. Updates: `git pull` on the Pi and restart the service.
 
 ## Out of scope for v1
-- Airline logos (image licensing and storage on the Pi)
 - A map view
 - Showing private, military or helicopter traffic
 - Physical LED panel hardware

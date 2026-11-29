@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const poller = require('./poller');
+const { getLogo } = require('./logos');
 const { validate, loadSettings, saveSettings, RADIUS_MIN, RADIUS_MAX, PER_ROW_MIN, PER_ROW_MAX, REFRESH_OPTIONS } = require('./settings');
 
 const PORT = Number(process.env.PORT) || 8080;
@@ -95,6 +96,16 @@ async function handle(req, res) {
     }
     poller.setSettings(settings);
     return sendJson(res, 200, { settings });
+  }
+  const logo = req.method === 'GET' && url.pathname.match(/^\/logos\/([A-Z]{3})\.png$/);
+  if (logo) {
+    const data = await getLogo(logo[1]);
+    if (!data) {
+      res.writeHead(404, { 'Cache-Control': 'max-age=3600' });
+      return res.end();
+    }
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
+    return res.end(data);
   }
   if (req.method === 'GET' && /^\/[\w-]+\.(css|js|svg|ico)$/.test(url.pathname)) {
     return sendFile(res, url.pathname.slice(1));
