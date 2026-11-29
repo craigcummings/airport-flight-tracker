@@ -9,7 +9,7 @@ const { distanceMi, bearingDeg, compass } = require('./geo');
 const { findAirport } = require('./airports');
 const { lookupRoute, pruneCache } = require('./routes');
 const { lookupAirline, rememberAirline } = require('./airlines');
-const { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categorize } = require('./classify');
+const { airlineCode, isNonAirlineOperator, isPrivateType, isA380, verticalTrend, categorize } = require('./classify');
 const { aircraftName } = require('./aircraft-types');
 const { estimateMinutes } = require('./timing');
 
@@ -103,6 +103,9 @@ async function buildFlights(aircraft, airport, settings) {
       category,
       categoryGuessed: guessed,
       aircraft: aircraftName(p.typeCode, p.typeDesc),
+      typeCode: p.typeCode,
+      // Spotlight: an A380 taking off from this airport.
+      highlight: category === 'departing' && isA380(p.typeCode),
       altitudeFt: p.altitudeFt,
       trend: verticalTrend(p.rate),
       speedMph: p.speedMph,

@@ -55,7 +55,11 @@ function buildCard(f) {
   q('.route-cities').textContent = route.cities || ' ';
   q('.route-cities').title = route.cities;
   if (!f.origin) q('.route').classList.add('unknown');
-  q('.aircraft').textContent = f.aircraft || ' ';
+  q('.aircraft').textContent = f.aircraft || '';
+  if (f.highlight) {
+    card.classList.add('highlight');
+    card.setAttribute('aria-label', `${f.flightNumber}: ${f.aircraft} departing`);
+  }
 
   const arrow = TREND_ARROWS[f.trend];
   q('.altitude').textContent = `${fmt.format(f.altitudeFt)} ft${arrow ? ' ' + arrow : ''}`;

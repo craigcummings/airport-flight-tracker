@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
 const { findAirport } = require('../server/airports');
-const { airlineCode, isNonAirlineOperator, isPrivateType, categorize } = require('../server/classify');
+const { airlineCode, isNonAirlineOperator, isPrivateType, isA380, categorize } = require('../server/classify');
 const { plausibleLegs } = require('../server/routes');
 const { parsePlane, groupIntoRows } = require('../server/poller');
 const { validate } = require('../server/settings');
@@ -76,6 +76,9 @@ test('airline callsign detection', () => {
   assert.ok(!isPrivateType('B738'));
   assert.ok(!isPrivateType('CRJ7'));
   assert.ok(!isPrivateType('E75L'));
+  assert.ok(isA380('A388'));
+  assert.ok(!isA380('A359'));
+  assert.ok(!isA380(null));
   assert.ok(isNonAirlineOperator('RCH'));
   assert.ok(!isNonAirlineOperator('DAL'));
 });

@@ -8,6 +8,8 @@ arriving or just passing by.
 - Show departing flights, arriving flights, other airline flights nearby, or any mix
 - Each kind of flight gets its own row, with 1–4 flights per row
 - Sorted by time: next to land, or most recently departed, first
+- Shows airline logo, route and aircraft type, and puts a red border on any
+  A380 taking off
 - Refreshes every 10, 30 or 60 seconds (your choice)
 - Change settings from your phone or PC on your home Wi-Fi
 

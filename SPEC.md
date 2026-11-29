@@ -74,7 +74,10 @@ The layout targets a landscape 1920 × 1080 screen and scales to other sizes.
 - Flight number using the 3-letter ICAO airline code, as broadcast by the
   plane, e.g. `SKW 5332` or `UAL 1234`
 - Route with city and code, e.g. `Chicago ORD → Denver DEN`
-- Aircraft type, e.g. `Boeing 737-800`
+- Aircraft type, e.g. `✈ Boeing 737-800`, always shown (on short cards the
+  city names and airline name are hidden first)
+- **A380 spotlight:** a departing Airbus A380 (type code `A38x`) gets a thick
+  red border around its card
 - Altitude (feet), with a climbing or descending indicator
 - Ground speed (mph)
 - Distance from the airport (miles) and compass direction, e.g. `8 mi NE`

@@ -23,6 +23,11 @@ function isPrivateType(typeCode) {
 
 const MIN_FT_PER_MI = 150;
 
+/** Airbus A380 type codes: A388 (A380-800), plus any future A38x variant. */
+function isA380(typeCode) {
+  return /^A38\d$/.test(typeCode || '');
+}
+
 function airlineCode(callsign) {
   return AIRLINE_CALLSIGN.test(callsign) ? callsign.slice(0, 3) : null;
 }
@@ -85,4 +90,4 @@ function categorize(plane, airport, legs) {
   return { category: 'other', guessed: true, leg: null };
 }
 
-module.exports = { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categorize };
+module.exports = { airlineCode, isNonAirlineOperator, isPrivateType, isA380, verticalTrend, categorize };
