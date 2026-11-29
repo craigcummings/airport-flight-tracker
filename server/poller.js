@@ -9,7 +9,7 @@ const { distanceMi, bearingDeg, compass } = require('./geo');
 const { findAirport } = require('./airports');
 const { lookupRoute, pruneCache } = require('./routes');
 const { lookupAirline, rememberAirline } = require('./airlines');
-const { airlineCode, isNonAirlineOperator, verticalTrend, categorize } = require('./classify');
+const { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categorize } = require('./classify');
 const { aircraftName } = require('./aircraft-types');
 
 const POLL_MS = 30 * 1000;
@@ -71,7 +71,7 @@ async function buildFlights(aircraft, airport, settings) {
       return code && !isNonAirlineOperator(code);
     });
 
-  const routes = await runLimited(planes, 4, (p) => lookupRoute(p.callsign, p.lat, p.lon));
+  const routes = await runLimited(planes, 4, (p) => lookupRoute(p));
   const codes = [...new Set(planes.map((p) => airlineCode(p.callsign)))];
   routes.forEach((r) => r && rememberAirline(r.airlineIcao, r.airlineName, r.airlineIata));
   const airlineList = await runLimited(codes, 2, (c) => lookupAirline(c));
@@ -85,6 +85,7 @@ async function buildFlights(aircraft, airport, settings) {
     // Commercial = a route database knows this flight, or the operator has an
     // IATA airline code (flight schools and private operators don't).
     if (!route && !airline?.iata) return;
+    if (!route && isPrivateType(p.typeCode)) return;
 
     const { category, guessed, leg } = categorize(p, airport, route ? route.legs : []);
     const number = p.callsign.slice(3);

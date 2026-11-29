@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
 const { findAirport } = require('../server/airports');
-const { airlineCode, isNonAirlineOperator, categorize } = require('../server/classify');
+const { airlineCode, isNonAirlineOperator, isPrivateType, categorize } = require('../server/classify');
 const { plausibleLegs } = require('../server/routes');
 const { parsePlane } = require('../server/poller');
 const { validate } = require('../server/settings');
@@ -43,8 +43,25 @@ test('distance from a flight path', () => {
 test('rejects a route that does not pass near the plane', () => {
   const wrong = { airports: [SBA, SFO] };
   const right = { airports: [STL, ORD] };
-  assert.equal(plausibleLegs(wrong, 41.94, -88.27).length, 0);
-  assert.equal(plausibleLegs(right, 41.94, -88.27).length, 1);
+  const near = { lat: 41.94, lon: -88.27, altitudeFt: 5000, rate: -1000, track: 80 };
+  assert.equal(plausibleLegs(wrong, near).length, 0);
+  assert.equal(plausibleLegs(right, near).length, 1);
+});
+
+test('rejects a route that contradicts how the plane is moving', () => {
+  const TPA = findAirport('TPA');
+  const OGG = findAirport('OGG');
+  // Real case: UAL1957 climbing out of SFO, but the database said TPA -> SFO.
+  const climbingOut = { lat: 37.599, lon: -122.297, altitudeFt: 3325, rate: 2240, track: 105 };
+  assert.equal(plausibleLegs({ airports: [TPA, SFO] }, climbingOut).length, 0);
+  assert.equal(plausibleLegs({ airports: [SFO, OGG] }, climbingOut).length, 1);
+  // Descending toward SFO: a route departing SFO is wrong, arriving is right.
+  const landing = { lat: 37.75, lon: -122.6, altitudeFt: 4000, rate: -900, track: 120 };
+  assert.equal(plausibleLegs({ airports: [SFO, OGG] }, landing).length, 0);
+  assert.equal(plausibleLegs({ airports: [TPA, SFO] }, landing).length, 1);
+  // High in cruise: no motion check.
+  const cruising = { ...climbingOut, altitudeFt: 35000 };
+  assert.equal(plausibleLegs({ airports: [TPA, SFO] }, cruising).length, 1);
 });
 
 test('airline callsign detection', () => {
@@ -53,6 +70,11 @@ test('airline callsign detection', () => {
   assert.equal(airlineCode('SKW713X'), 'SKW');
   assert.equal(airlineCode('N281RH'), null);
   assert.equal(airlineCode('C178'), null);
+  assert.ok(isPrivateType('CL30'));
+  assert.ok(isPrivateType('GLF5'));
+  assert.ok(!isPrivateType('B738'));
+  assert.ok(!isPrivateType('CRJ7'));
+  assert.ok(!isPrivateType('E75L'));
   assert.ok(isNonAirlineOperator('RCH'));
   assert.ok(!isNonAirlineOperator('DAL'));
 });

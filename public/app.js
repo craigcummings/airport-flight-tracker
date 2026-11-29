@@ -17,10 +17,12 @@ let lastData = null;
 
 const fmt = new Intl.NumberFormat('en-US');
 
-function routeText(f) {
-  if (!f.origin || !f.destination) return 'Route unknown';
-  const place = (s) => (s.city ? `${s.city} ${s.code}` : s.code);
-  return `${place(f.origin)} → ${place(f.destination)}`;
+function routeParts(f) {
+  if (!f.origin || !f.destination) return { codes: 'Route unknown', cities: '' };
+  return {
+    codes: `${f.origin.code} → ${f.destination.code}`,
+    cities: `${f.origin.city || f.origin.code} → ${f.destination.city || f.destination.code}`,
+  };
 }
 
 function buildCard(f) {
@@ -34,7 +36,10 @@ function buildCard(f) {
   q('.band-distance').textContent = `${f.distanceMi} mi ${f.direction}`;
   q('.flight-number').textContent = f.flightNumber;
   q('.airline').textContent = f.airline;
-  q('.route').textContent = routeText(f);
+  const route = routeParts(f);
+  q('.route-codes').textContent = route.codes;
+  q('.route-cities').textContent = route.cities || ' ';
+  q('.route-cities').title = route.cities;
   if (!f.origin) q('.route').classList.add('unknown');
   q('.aircraft').textContent = f.aircraft || ' ';
 

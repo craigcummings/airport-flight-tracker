@@ -13,6 +13,14 @@ const NOT_AIRLINES = new Set([
   'EJA', 'LXJ', 'EJM', 'XOJ', 'VJT', 'JTL', 'TWY', 'GPD', 'JRE',
 ]);
 
+// Business jets and small planes. A plane like this with no known route is a
+// private or charter flight, even if its callsign looks like an airline's.
+const PRIVATE_TYPES = /^(CL[36]\d|GLF\d|GL[57]T|GLEX|GA[5-8]C|G[2-7]\d\d|C25[ABC]|C5[0-9]|C6[58]A|C680|C700|C750|E5[05]P|E545|E550|LJ\d\d|FA\d[0-9X]|F2TH|F900|H25[AB]|HA4T|BE\d\d|PC12|PC24|PRM1|SR2\d|C1\d\d|C2\d\d|P46T|TBM\d)$/;
+
+function isPrivateType(typeCode) {
+  return Boolean(typeCode && PRIVATE_TYPES.test(typeCode));
+}
+
 function airlineCode(callsign) {
   return AIRLINE_CALLSIGN.test(callsign) ? callsign.slice(0, 3) : null;
 }
@@ -71,4 +79,4 @@ function categorize(plane, airport, legs) {
   return { category: 'other', guessed: true, leg: null };
 }
 
-module.exports = { airlineCode, isNonAirlineOperator, verticalTrend, categorize };
+module.exports = { airlineCode, isNonAirlineOperator, isPrivateType, verticalTrend, categorize };

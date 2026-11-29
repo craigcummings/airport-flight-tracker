@@ -11,13 +11,16 @@
 // from the plane is treated as wrong.
 
 const { getJson } = require('./http');
-const { distanceFromPathMi } = require('./geo');
+const { distanceMi, bearingDeg, angleDiff, distanceFromPathMi } = require('./geo');
 const { findAirport } = require('./airports');
 
 const FOUND_TTL_MS = 12 * 60 * 60 * 1000;   // routes rarely change within a day
 const MISSING_TTL_MS = 2 * 60 * 60 * 1000;  // retry unknown callsigns later
 const FAILED_TTL_MS = 5 * 60 * 1000;        // network error: retry soon
 const MAX_PATH_DISTANCE_MI = 100;           // how far off its route a plane may be
+const MOTION_CHECK_RADIUS_MI = 40;          // "near" an airport, for the motion check
+const MOTION_CHECK_MAX_FT = 12000;          // only check planes low enough to be taking off/landing
+const CLEAR_CLIMB_FPM = 500;                // clearly climbing or descending
 
 const cache = new Map(); // key "source:CALLSIGN" -> { value, expires }
 
@@ -75,28 +78,47 @@ async function fromAdsbdb(callsign) {
   };
 }
 
-/** Returns the route's legs that pass near the plane's position. */
-function plausibleLegs(route, lat, lon) {
+/**
+ * Does the plane's motion fit this leg? Near the destination a plane shouldn't
+ * be climbing away from it, and near the origin it shouldn't be descending
+ * toward it. Airlines reuse flight numbers on different routes, so a route
+ * database can be out of date even when the path passes over the plane.
+ */
+function motionFitsLeg(plane, from, to) {
+  if (plane.rate == null || plane.altitudeFt == null || plane.altitudeFt > MOTION_CHECK_MAX_FT) return true;
+  const nearTo = distanceMi(plane.lat, plane.lon, to.lat, to.lon) <= MOTION_CHECK_RADIUS_MI;
+  const nearFrom = distanceMi(plane.lat, plane.lon, from.lat, from.lon) <= MOTION_CHECK_RADIUS_MI;
+  const headingAwayFrom = (a) => plane.track == null ? null
+    : angleDiff(plane.track, bearingDeg(a.lat, a.lon, plane.lat, plane.lon)) < 90;
+  if (nearTo && !nearFrom && plane.rate >= CLEAR_CLIMB_FPM && headingAwayFrom(to) !== false) return false;
+  if (nearFrom && !nearTo && plane.rate <= -CLEAR_CLIMB_FPM && headingAwayFrom(from) !== true) return false;
+  return true;
+}
+
+/** Returns the route's legs that pass near the plane and fit how it's moving. */
+function plausibleLegs(route, plane) {
   const legs = [];
   for (let i = 0; i < route.airports.length - 1; i++) {
     const from = route.airports[i];
     const to = route.airports[i + 1];
     if (from.lat == null || to.lat == null) continue;
-    if (distanceFromPathMi(lat, lon, from, to) <= MAX_PATH_DISTANCE_MI) legs.push({ from, to });
+    if (distanceFromPathMi(plane.lat, plane.lon, from, to) > MAX_PATH_DISTANCE_MI) continue;
+    if (!motionFitsLeg(plane, from, to)) continue;
+    legs.push({ from, to });
   }
   return legs;
 }
 
 /**
- * Finds the route for a callsign at a position.
+ * Finds the route for a plane ({ callsign, lat, lon, altitudeFt, rate, track }).
  * Returns { legs, airlineIcao, airlineName?, airlineIata?, flightIata?, number? }
  * or null when no believable route is known.
  */
-async function lookupRoute(callsign, lat, lon) {
+async function lookupRoute(plane) {
   for (const [source, fetcher] of [['vrs', fromVrs], ['adsbdb', fromAdsbdb]]) {
-    const route = await cached(`${source}:${callsign}`, () => fetcher(callsign));
+    const route = await cached(`${source}:${plane.callsign}`, () => fetcher(plane.callsign));
     if (!route) continue;
-    const legs = plausibleLegs(route, lat, lon);
+    const legs = plausibleLegs(route, plane);
     if (legs.length) return { ...route, legs };
   }
   return null;
