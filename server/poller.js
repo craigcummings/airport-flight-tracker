@@ -6,7 +6,7 @@
 
 const { getJson, runLimited } = require('./http');
 const { distanceMi, bearingDeg, compass } = require('./geo');
-const { findAirport } = require('./airports');
+const { findAirport, nearbyAirports } = require('./airports');
 const { lookupRoute, pruneCache } = require('./routes');
 const { lookupAirline, rememberAirline } = require('./airlines');
 const { airlineCode, isNonAirlineOperator, isPrivateType, isA380, verticalTrend, categorize } = require('./classify');
@@ -78,6 +78,7 @@ async function buildFlights(aircraft, airport, settings) {
   const airlineList = await runLimited(codes, 2, (c) => lookupAirline(c));
   const airlines = new Map(codes.map((c, i) => [c, airlineList[i]]));
 
+  const neighbors = nearbyAirports(airport);
   const flights = [];
   planes.forEach((p, i) => {
     const route = routes[i] || null;
@@ -88,7 +89,7 @@ async function buildFlights(aircraft, airport, settings) {
     if (!route && !airline?.iata) return;
     if (!route && isPrivateType(p.typeCode)) return;
 
-    const { category, guessed, leg } = categorize(p, airport, route ? route.legs : []);
+    const { category, guessed, leg } = categorize(p, airport, route ? route.legs : [], neighbors);
     // Show the callsign the plane actually broadcasts, with the 3-letter ICAO
     // airline code (e.g. "SKW 5332"), matching what flight tracking sites show.
     const flightNumber = `${code} ${p.callsign.slice(3)}`;

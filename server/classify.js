@@ -1,6 +1,6 @@
 'use strict';
 
-const { bearingDeg, angleDiff } = require('./geo');
+const { bearingDeg, angleDiff, distanceMi } = require('./geo');
 
 // Airline-style callsign: 3-letter ICAO airline code + flight number,
 // optionally ending in letters (e.g. "DAL456", "UAE3U", "SKW713X").
@@ -30,6 +30,9 @@ const FINAL_MAX_MI = 15;
 const FINAL_MAX_FT_PER_MI = 350;
 const FINAL_SLACK_FT = 300;
 const FINAL_MAX_OFF_DEG = 15;
+// When comparing airports: each mile of distance counts like this many degrees
+// of heading. Closer airports, and straighter paths, fit better.
+const MILE_WEIGHT = 2;
 
 /** Airbus A380 type codes: A388 (A380-800), plus any future A38x variant. */
 function isA380(typeCode) {
@@ -74,11 +77,40 @@ function onFinal(plane, airport, heightFt, trend) {
 }
 
 /**
+ * How well the plane's motion fits taking off from (`departing`) or landing at
+ * (`arriving`) airport `a`: lower is better, null means it doesn't fit at all.
+ * Combines how directly it points away from / toward `a` with how far away it is.
+ */
+function fitScore(plane, a, kind) {
+  if (plane.track == null) return null;
+  const dist = distanceMi(plane.lat, plane.lon, a.lat, a.lon);
+  const heightFt = plane.altitudeFt - (a.elevationFt || 0);
+  if (heightFt < dist * MIN_FT_PER_MI) return null; // too low to be using `a`
+  const radial = kind === 'departing'
+    ? bearingDeg(a.lat, a.lon, plane.lat, plane.lon)   // straight away from a
+    : bearingDeg(plane.lat, plane.lon, a.lat, a.lon);  // straight toward a
+  const off = angleDiff(plane.track, radial);
+  if (off >= 90) return null;
+  return off + dist * MILE_WEIGHT;
+}
+
+/** True when some neighboring airport explains the motion better than `airport`. */
+function neighborFitsBetter(plane, airport, neighbors, kind) {
+  const mine = fitScore(plane, airport, kind);
+  if (mine == null) return true;
+  return neighbors.some((n) => {
+    const theirs = fitScore(plane, n, kind);
+    return theirs != null && theirs < mine;
+  });
+}
+
+/**
  * Decides departing / arriving / other for a plane near `airport`.
  * `legs` are the plausible route legs from the route lookup (may be empty).
+ * `neighbors` are other airline airports nearby, used when guessing.
  * Returns { category, guessed, leg }.
  */
-function categorize(plane, airport, legs) {
+function categorize(plane, airport, legs, neighbors = []) {
   const trend = verticalTrend(plane.rate);
   const away = headingAway(plane, airport);
   const heightFt = plane.altitudeFt - (airport.elevationFt || 0);
@@ -96,7 +128,8 @@ function categorize(plane, airport, legs) {
   // Lined up on final approach: descending, pointed straight at this airport,
   // and at about the height of a normal glide path for its distance. (Real
   // case: SWA1247 on final to SFO, 1° off, while databases said LAS -> OAK.)
-  if (!routeUsesAirport && onFinal(plane, airport, heightFt, trend)) {
+  if (!routeUsesAirport && onFinal(plane, airport, heightFt, trend) &&
+      !neighborFitsBetter(plane, airport, neighbors, 'arriving')) {
     return { category: 'arriving', guessed: true, leg: null };
   }
 
@@ -120,10 +153,14 @@ function categorize(plane, airport, legs) {
   // well over 150 ft per mile), or it's using a different, nearby airport.
   const highEnough = heightFt >= plane.distanceMi * MIN_FT_PER_MI;
   const lowAndClose = plane.distanceMi <= 30 && heightFt <= 15000 && highEnough;
-  if (lowAndClose && trend === 'climbing' && away === true) {
+  // A nearby airport that fits better wins. (Real case: SWA2653 climbing straight
+  // away from Oakland was being guessed as an SFO departure.)
+  if (lowAndClose && trend === 'climbing' && away === true &&
+      !neighborFitsBetter(plane, airport, neighbors, 'departing')) {
     return { category: 'departing', guessed: true, leg: null };
   }
-  if (lowAndClose && trend === 'descending' && away === false) {
+  if (lowAndClose && trend === 'descending' && away === false &&
+      !neighborFitsBetter(plane, airport, neighbors, 'arriving')) {
     return { category: 'arriving', guessed: true, leg: null };
   }
   return { category: 'other', guessed: true, leg: null };

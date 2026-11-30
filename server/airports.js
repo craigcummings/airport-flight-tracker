@@ -84,4 +84,25 @@ function searchAirports(query, limit = 8) {
     .map(({ airport: a }) => ({ iata: a.iata, icao: a.icao, name: a.name, city: a.city, country: a.country }));
 }
 
-module.exports = { findAirport, searchAirports };
+const neighborCache = new Map();
+
+/**
+ * Airline airports near `airport` (busiest-airport list, or "International" in
+ * the name), not including itself. Used to tell whether a plane is really
+ * using a neighbor, like Oakland instead of SFO.
+ */
+function nearbyAirports(airport, radiusMi = 45) {
+  load();
+  const key = `${airport.icao}:${radiusMi}`;
+  if (neighborCache.has(key)) return neighborCache.get(key);
+  const { distanceMi } = require('./geo');
+  const result = all
+    .map((e) => e.airport)
+    .filter((a) => a.icao !== airport.icao)
+    .filter((a) => MAJOR.has(a.iata) || /international/i.test(a.name))
+    .filter((a) => distanceMi(airport.lat, airport.lon, a.lat, a.lon) <= radiusMi);
+  neighborCache.set(key, result);
+  return result;
+}
+
+module.exports = { findAirport, searchAirports, nearbyAirports };

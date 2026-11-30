@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { distanceMi, compass, distanceFromPathMi } = require('../server/geo');
-const { findAirport, searchAirports } = require('../server/airports');
+const { findAirport, searchAirports, nearbyAirports } = require('../server/airports');
 const { airlineCode, isNonAirlineOperator, isPrivateType, isA380, categorize } = require('../server/classify');
 const { plausibleLegs } = require('../server/routes');
 const { parsePlane, groupIntoRows } = require('../server/poller');
@@ -120,7 +120,7 @@ test('a plane on final approach here is arriving, even if its route says a nearb
   // Real case: SWA1247 4.8 mi NE of SFO at 1,275 ft, descending, pointed at SFO,
   // while databases listed LAS -> OAK.
   const swa1247 = { lat: 37.6765, lon: -122.3315, altitudeFt: 1275, rate: -640, track: 208, distanceMi: 4.8 };
-  const r = categorize(swa1247, SFO, [{ from: LAS, to: OAK }]);
+  const r = categorize(swa1247, SFO, [{ from: LAS, to: OAK }], nearbyAirports(SFO));
   assert.deepEqual([r.category, r.guessed], ['arriving', true]);
   // Same position but heading toward Oakland instead: it's Oakland traffic.
   assert.equal(categorize({ ...swa1247, track: 30 }, SFO, [{ from: LAS, to: OAK }]).category, 'other');
@@ -130,8 +130,27 @@ test('a plane on final approach here is arriving, even if its route says a nearb
 
 test('SWA3854 climbing out of SFO is a (guessed) departure', () => {
   const p = { lat: 37.5664, lon: -122.2449, altitudeFt: 4800, rate: 2304, track: 126, distanceMi: 8 };
-  const r = categorize(p, SFO, []); // its only route was rejected above
+  const r = categorize(p, SFO, [], nearbyAirports(SFO)); // its only route was rejected above
   assert.deepEqual([r.category, r.guessed], ['departing', true]);
+});
+
+test('a plane climbing away from a neighbor airport is not guessed as ours', () => {
+  const OAK = findAirport('OAK');
+  const neighbors = nearbyAirports(SFO);
+  assert.ok(neighbors.some((a) => a.iata === 'OAK') && neighbors.some((a) => a.iata === 'SJC'));
+  assert.ok(!neighbors.some((a) => a.iata === 'SFO'));
+  // Real case: SWA2653, 9.1 mi from OAK flying 4° off straight away from it,
+  // 14 mi from SFO, climbing. Place it 9 mi from OAK on a 138° track.
+  const lat = OAK.lat - (9 / 69) * Math.cos((138 * Math.PI) / 180) * -1;
+  const lon = OAK.lon + (9 / 54.6) * Math.sin((138 * Math.PI) / 180);
+  const dist = distanceMi(SFO.lat, SFO.lon, lat, lon);
+  const swa2653 = { lat, lon, altitudeFt: 5375, rate: 3200, track: 138, distanceMi: dist };
+  assert.equal(categorize(swa2653, SFO, [], neighbors).category, 'other');
+  // Without knowing about Oakland, the old guess would have said "departing".
+  assert.equal(categorize(swa2653, SFO, [], []).category, 'departing');
+  // From Oakland's point of view it IS a departure.
+  const fromOak = { ...swa2653, distanceMi: distanceMi(OAK.lat, OAK.lon, lat, lon) };
+  assert.equal(categorize(fromOak, OAK, [], nearbyAirports(OAK)).category, 'departing');
 });
 
 test('a plane about to land here is arriving, even with a wrong route', () => {
