@@ -25,6 +25,11 @@ const MIN_FT_PER_MI = 150;
 // "At the airport": within this distance and below this height above it.
 const AT_AIRPORT_MI = 4;
 const AT_AIRPORT_FT = 2000;
+// "On final approach": limits for the glide path check.
+const FINAL_MAX_MI = 15;
+const FINAL_MAX_FT_PER_MI = 350;
+const FINAL_SLACK_FT = 300;
+const FINAL_MAX_OFF_DEG = 15;
 
 /** Airbus A380 type codes: A388 (A380-800), plus any future A38x variant. */
 function isA380(typeCode) {
@@ -55,6 +60,20 @@ function headingAway(plane, airport) {
 }
 
 /**
+ * Is the plane on a straight-in final approach to `airport`? A normal 3° glide
+ * path is about 280 ft per mile; this allows roughly 150-350 ft per mile.
+ */
+function onFinal(plane, airport, heightFt, trend) {
+  if (trend !== 'descending' || plane.track == null) return false;
+  if (plane.distanceMi > FINAL_MAX_MI) return false;
+  const lo = plane.distanceMi * MIN_FT_PER_MI;
+  const hi = plane.distanceMi * FINAL_MAX_FT_PER_MI + FINAL_SLACK_FT;
+  if (heightFt < lo || heightFt > hi) return false;
+  const toAirport = bearingDeg(plane.lat, plane.lon, airport.lat, airport.lon);
+  return angleDiff(plane.track, toAirport) <= FINAL_MAX_OFF_DEG;
+}
+
+/**
  * Decides departing / arriving / other for a plane near `airport`.
  * `legs` are the plausible route legs from the route lookup (may be empty).
  * Returns { category, guessed, leg }.
@@ -68,9 +87,17 @@ function categorize(plane, airport, legs) {
   // airport, whatever a route database says. (Real case: SWA775 at 350 ft,
   // 1.5 mi from SFO, while the databases listed SMF-LAX-AUS and AUS-OAK.)
   const atAirport = plane.distanceMi <= AT_AIRPORT_MI && heightFt <= AT_AIRPORT_FT;
-  if (atAirport && !legs.some((l) => l.from.icao === airport.icao || l.to.icao === airport.icao)) {
+  const routeUsesAirport = legs.some((l) => l.from.icao === airport.icao || l.to.icao === airport.icao);
+  if (atAirport && !routeUsesAirport) {
     const leaving = trend === 'climbing' || (trend === 'level' && away === true);
     return { category: leaving ? 'departing' : 'arriving', guessed: true, leg: null };
+  }
+
+  // Lined up on final approach: descending, pointed straight at this airport,
+  // and at about the height of a normal glide path for its distance. (Real
+  // case: SWA1247 on final to SFO, 1° off, while databases said LAS -> OAK.)
+  if (!routeUsesAirport && onFinal(plane, airport, heightFt, trend)) {
+    return { category: 'arriving', guessed: true, leg: null };
   }
 
   if (legs.length) {

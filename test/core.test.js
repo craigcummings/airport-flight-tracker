@@ -114,6 +114,20 @@ test('categorizes by route', () => {
   assert.equal(other.guessed, false);
 });
 
+test('a plane on final approach here is arriving, even if its route says a nearby airport', () => {
+  const LAS = findAirport('LAS');
+  const OAK = findAirport('OAK');
+  // Real case: SWA1247 4.8 mi NE of SFO at 1,275 ft, descending, pointed at SFO,
+  // while databases listed LAS -> OAK.
+  const swa1247 = { lat: 37.6765, lon: -122.3315, altitudeFt: 1275, rate: -640, track: 208, distanceMi: 4.8 };
+  const r = categorize(swa1247, SFO, [{ from: LAS, to: OAK }]);
+  assert.deepEqual([r.category, r.guessed], ['arriving', true]);
+  // Same position but heading toward Oakland instead: it's Oakland traffic.
+  assert.equal(categorize({ ...swa1247, track: 30 }, SFO, [{ from: LAS, to: OAK }]).category, 'other');
+  // Pointed at SFO but far too high for a landing here (passing over): other.
+  assert.equal(categorize({ ...swa1247, altitudeFt: 5000 }, SFO, [{ from: LAS, to: OAK }]).category, 'other');
+});
+
 test('SWA3854 climbing out of SFO is a (guessed) departure', () => {
   const p = { lat: 37.5664, lon: -122.2449, altitudeFt: 4800, rate: 2304, track: 126, distanceMi: 8 };
   const r = categorize(p, SFO, []); // its only route was rejected above
