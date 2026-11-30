@@ -21,6 +21,7 @@ const MAX_PATH_DISTANCE_MI = 100;           // how far off its route a plane may
 const MOTION_CHECK_RADIUS_MI = 40;          // "near" an airport, for the motion check
 const MOTION_CHECK_MAX_FT = 12000;          // only check planes low enough to be taking off/landing
 const CLEAR_CLIMB_FPM = 500;                // clearly climbing or descending
+const TURNBACK_MI = 10;                     // departures may turn back within this distance
 
 const cache = new Map(); // key "source:CALLSIGN" -> { value, expires }
 
@@ -92,6 +93,12 @@ function motionFitsLeg(plane, from, to) {
     : angleDiff(plane.track, bearingDeg(a.lat, a.lon, plane.lat, plane.lon)) < 90;
   if (nearTo && !nearFrom && plane.rate >= CLEAR_CLIMB_FPM && headingAwayFrom(to) !== false) return false;
   if (nearFrom && !nearTo && plane.rate <= -CLEAR_CLIMB_FPM && headingAwayFrom(from) !== true) return false;
+  // Climbing out, but flying back toward the airport it supposedly left. (Real
+  // case: SWA3854 climbing out of SFO toward San Jose, listed as SJC -> PDX.)
+  // Not checked right next to the origin, where departures often turn around.
+  const fromDist = distanceMi(plane.lat, plane.lon, from.lat, from.lon);
+  if (nearFrom && !nearTo && fromDist > TURNBACK_MI && plane.rate >= CLEAR_CLIMB_FPM &&
+      headingAwayFrom(from) === false) return false;
   return true;
 }
 

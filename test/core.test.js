@@ -73,6 +73,14 @@ test('rejects a route that contradicts how the plane is moving', () => {
   const landing = { lat: 37.75, lon: -122.6, altitudeFt: 4000, rate: -900, track: 120 };
   assert.equal(plausibleLegs({ airports: [SFO, OGG] }, landing).length, 0);
   assert.equal(plausibleLegs({ airports: [TPA, SFO] }, landing).length, 1);
+  // Real case: SWA3854 climbing out of SFO heading SE toward San Jose, while a
+  // database listed SJC -> PDX. Leaving SJC for Portland would head NW, away from SJC.
+  const SJC = findAirport('SJC');
+  const PDX = findAirport('PDX');
+  const swa3854 = { lat: 37.5664, lon: -122.2449, altitudeFt: 4800, rate: 2304, track: 126 };
+  assert.equal(plausibleLegs({ airports: [SJC, PDX] }, swa3854).length, 0);
+  // Really departing SJC for PDX: climbing, heading NW away from SJC.
+  assert.equal(plausibleLegs({ airports: [SJC, PDX] }, { ...swa3854, track: 320 }).length, 1);
   // High in cruise: no motion check.
   const cruising = { ...climbingOut, altitudeFt: 35000 };
   assert.equal(plausibleLegs({ airports: [TPA, SFO] }, cruising).length, 1);
@@ -104,6 +112,12 @@ test('categorizes by route', () => {
   const other = categorize(plane(), ORD, [{ from: STL, to: DEN }]);
   assert.equal(other.category, 'other');
   assert.equal(other.guessed, false);
+});
+
+test('SWA3854 climbing out of SFO is a (guessed) departure', () => {
+  const p = { lat: 37.5664, lon: -122.2449, altitudeFt: 4800, rate: 2304, track: 126, distanceMi: 8 };
+  const r = categorize(p, SFO, []); // its only route was rejected above
+  assert.deepEqual([r.category, r.guessed], ['departing', true]);
 });
 
 test('a plane about to land here is arriving, even with a wrong route', () => {
