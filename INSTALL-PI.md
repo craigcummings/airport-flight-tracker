@@ -73,6 +73,44 @@ Settings address from step 3. Then:
 
 The display updates within a few seconds.
 
+## Finding the settings page later
+
+Lost the address from step 3? Any of these works.
+
+**1. Use the Pi's name.** This is the easiest to remember. On a phone or
+computer on the same Wi-Fi, open:
+
+```
+http://raspberrypi.local:8080/settings
+```
+
+Replace `raspberrypi` with your Pi's hostname if you changed it in Raspberry Pi
+Imager. Run `hostname` in a Terminal on the Pi to check. This works on iPhones,
+Macs and most Windows PCs. Some Android phones don't support `.local` names; if
+it doesn't load, use option 2.
+
+**2. Look up the Pi's IP address.** In a Terminal on the Pi, run:
+
+```
+hostname -I
+```
+
+It prints something like `192.168.1.50` (if there are several numbers, use the
+first one). Then open `http://192.168.1.50:8080/settings`.
+
+**3. On the Pi itself.** Move the mouse on the display and click
+**⚙ Settings** in the bottom-right corner. Click "Back to display" when you're
+done.
+
+**Tips**
+
+- **Bookmark the page** on your phone, or add it to your home screen, so it's
+  one tap away.
+- **The IP address can change** after your router restarts. The `.local` name
+  in option 1 keeps working when that happens. If you'd rather use the IP
+  address, give the Pi a fixed address in your router's settings, usually
+  called "DHCP reservation" or "static lease".
+
 ## Everyday use
 
 - **Leave full screen:** press **Alt+F4**. Restart the Pi to bring it back.
@@ -97,7 +135,7 @@ Then press **F5** on the display to reload it, or restart the Pi.
 |---|---|
 | The display doesn't open after a reboot | Run `~/airport-flight-tracker/scripts/kiosk.sh` in a Terminal to see the error |
 | "Chromium is not installed" | `sudo apt-get install -y chromium`, then reboot |
-| The settings page won't open from your phone | Make sure the phone is on the same Wi-Fi as the Pi, and use the address from step 3. Find the Pi's address again with `hostname -I` |
+| The settings page won't open from your phone | Make sure the phone is on the same Wi-Fi as the Pi. See [Finding the settings page later](#finding-the-settings-page-later) |
 | "Flight data is delayed" stays on screen | Check the Pi's internet connection. The tracker keeps retrying on its own |
 | Is the tracker running? | `systemctl status flight-tracker` |
 | See the tracker's recent log | `journalctl -u flight-tracker -n 50` |
